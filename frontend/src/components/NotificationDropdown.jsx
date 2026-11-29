@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   Bell,
   Check,
@@ -16,7 +16,6 @@ import {
   Loader2,
 } from 'lucide-react';
 import { useNotifications } from '../context/NotificationContext';
-import { useAuth } from '../context/useAuth';
 import { useNavigate, Link } from 'react-router-dom';
 
 const TYPE_CONFIG = {
@@ -39,7 +38,6 @@ const TYPE_CONFIG = {
 
 export default function NotificationDropdown({ isOpen, onClose }) {
   const { notifications, unreadCount, loading, error, markAsRead, markAllAsRead, deleteNotification, clearError } = useNotifications();
-  const { user } = useAuth();
   const navigate = useNavigate();
   const [anchorEl, setAnchorEl] = useState(null);
   const dropdownRef = useRef(null);

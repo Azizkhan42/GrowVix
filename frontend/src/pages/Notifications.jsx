@@ -4,20 +4,16 @@ import {
   Trash2,
   Check,
   ChevronRight,
-  X,
   Loader2,
-  LayoutDashboard,
   Users,
   Lightbulb,
-  PenTool,
   CalendarDays,
   Send,
-  BarChart3,
   Lock,
   AlertCircle,
+  CheckCircle,
 } from 'lucide-react';
 import { useNotifications } from '../context/NotificationContext';
-import { useAuth } from '../context/useAuth';
 import { useNavigate, Link } from 'react-router-dom';
 
 const TYPE_CONFIG = {
@@ -40,7 +36,6 @@ const TYPE_CONFIG = {
 
 export default function Notifications() {
   const { notifications, loading, error, markAsRead, markAllAsRead, deleteNotification, clearError } = useNotifications();
-  const { user } = useAuth();
   const navigate = useNavigate();
   const [selectAllChecked, setSelectAllChecked] = useState(false);
 

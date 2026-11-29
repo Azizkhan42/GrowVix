@@ -1,11 +1,9 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Play,
   X,
   ChevronLeft,
   ChevronRight,
-  SkipBack,
-  SkipForward,
   LayoutDashboard,
   Users,
   Lightbulb,
@@ -18,7 +16,6 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/useAuth';
 
 const DEMO_STEPS = [
   {
@@ -97,7 +94,6 @@ const DEMO_STEPS = [
 ];
 
 export default function WatchDemo({ isOpen, onClose, onComplete }) {
-  const { user } = useAuth();
   const navigate = useNavigate();
   const [currentStep, setCurrentStep] = useState(0);
   const [isAnimating, setIsAnimating] = useState(false);
