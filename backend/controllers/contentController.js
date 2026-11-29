@@ -3,6 +3,7 @@ import Competitor from '../models/Competitor.js';
 import Post from '../models/Post.js';
 import BusinessProfile from '../models/BusinessProfile.js';
 import { generateContentWithAI, generateContentIdeas, generateContentCalendar, isGeminiConfigured } from '../services/aiService.js';
+import { createNotification } from '../services/notificationService.js';
 
 function generateSmartContent(topic, platform, tone, audience, objective) {
   const toneStyles = {
@@ -236,6 +237,15 @@ export const generateContent = async (req, res) => {
         overall: 0, hook: 0, value: 0, clarity: 0, emotionalAppeal: 0, cta: 0, audienceRelevance: 0, explanation: ''
       },
       status: 'draft'
+    });
+
+    await createNotification({
+      userId: req.user.id,
+      title: 'Content Generated',
+      message: `Your ${platform} content about "${topic}" has been generated successfully.`,
+      type: 'content_generation_success',
+      link: '/content-generator',
+      metadata: { contentId: newContent._id.toString(), platform, topic }
     });
 
     res.status(201).json(newContent);

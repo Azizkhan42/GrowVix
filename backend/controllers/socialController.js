@@ -3,6 +3,7 @@ import SocialAccount from '../models/SocialAccount.js';
 import ScheduledPost from '../models/ScheduledPost.js';
 import axios from 'axios';
 import jwt from 'jsonwebtoken';
+import { createNotification } from '../services/notificationService.js';
 
 // ==========================================
 // CONFIGURATION
@@ -674,6 +675,15 @@ export const connectAccount = async (req, res) => {
       }
     );
 
+    await createNotification({
+      userId: req.user.id,
+      title: 'Social Account Connected',
+      message: `${platform.charAt(0).toUpperCase() + platform.slice(1)} account has been connected successfully.`,
+      type: 'social_connected',
+      link: '/settings',
+      metadata: { platform }
+    });
+
     return res.status(201).json({
       _id: account._id,
       platform: account.platform,
@@ -727,6 +737,15 @@ export const disconnectAccount = async (req, res) => {
     await SocialAccount.findOneAndDelete({
       userId: req.user.id,
       platform
+    });
+
+    await createNotification({
+      userId: req.user.id,
+      title: 'Social Account Disconnected',
+      message: `${platform.charAt(0).toUpperCase() + platform.slice(1)} account has been disconnected.`,
+      type: 'social_disconnected',
+      link: '/settings',
+      metadata: { platform }
     });
 
     return res.json({
@@ -955,6 +974,15 @@ export const publishPost = async (req, res) => {
       imageUrl
     );
 
+    await createNotification({
+      userId: req.user.id,
+      title: 'Post Published',
+      message: `Your post has been successfully published to ${platform.charAt(0).toUpperCase() + platform.slice(1)}.`,
+      type: 'publish_success',
+      link: '/scheduler',
+      metadata: { platform, postId: result.postId }
+    });
+
     return res.status(200).json(result);
 
   } catch (error) {
@@ -963,6 +991,15 @@ export const publishPost = async (req, res) => {
       'Publish Post Error:',
       error.response?.data || error.message
     );
+
+    await createNotification({
+      userId: req.user.id,
+      title: 'Publishing Failed',
+      message: `Failed to publish to ${platform.charAt(0).toUpperCase() + platform.slice(1)}: ${error.message}`,
+      type: 'publish_failed',
+      link: '/scheduler',
+      metadata: { platform, error: error.message?.substring(0, 500) }
+    });
 
     return res.status(
       error.response?.status || 400
@@ -1016,6 +1053,15 @@ export const schedulePost = async (req, res) => {
       content,
       imageUrl,
       scheduledTime: scheduledDate
+    });
+
+    await createNotification({
+      userId: req.user.id,
+      title: 'Content Scheduled',
+      message: `Your post has been scheduled for ${new Date(scheduledDate).toLocaleString()} on ${platform.charAt(0).toUpperCase() + platform.slice(1)}.`,
+      type: 'content_scheduled',
+      link: '/scheduler',
+      metadata: { platform, scheduledTime: scheduledDate, postId: scheduled._id.toString() }
     });
 
     return res.status(201).json(scheduled);

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bell, LogOut, Menu, Search, Settings as SettingsIcon, ChevronDown, User, Crown } from 'lucide-react';
+import { LogOut, Menu, Search, Settings as SettingsIcon, ChevronDown, User, Crown } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
+import { useNotifications } from '../context/NotificationContext';
 import { useNavigate, Link } from 'react-router-dom';
+import NotificationDropdown from './NotificationDropdown';
 
 function planLabel(plan) {
   if (!plan) return 'Free Plan';
@@ -10,8 +12,10 @@ function planLabel(plan) {
 
 export default function Navbar({ onOpenSidebar }) {
   const { user, logout } = useAuth();
+  const { unreadCount } = useNotifications();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [notificationOpen, setNotificationOpen] = useState(false);
   const menuRef = useRef(null);
 
   useEffect(() => {
@@ -72,13 +76,10 @@ export default function Navbar({ onOpenSidebar }) {
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-        <button
-          className="relative rounded-xl p-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
-          aria-label="Notifications"
-        >
-          <Bell size={20} />
-          <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-violet-500 ring-2 ring-white" />
-        </button>
+        <NotificationDropdown
+          isOpen={notificationOpen}
+          onClose={() => setNotificationOpen(false)}
+        />
 
         <Link
           to="/settings"

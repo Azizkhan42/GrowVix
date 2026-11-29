@@ -3,6 +3,7 @@ import { performPublish } from './controllers/socialController.js';
 import Competitor from './models/Competitor.js';
 import { fetchInstagramData } from './services/apifyService.js';
 import Post from './models/Post.js';
+import { createNotification } from './services/notificationService.js';
 
 const CHECK_INTERVAL = 60 * 1000; // Check every 1 minute
 const COMPETITOR_REFRESH_INTERVAL = 6 * 60 * 60 * 1000; // Refresh competitor data every 6 hours
@@ -49,6 +50,15 @@ async function processDuePosts() {
       post.publishedAt = new Date();
       await post.save();
 
+      await createNotification({
+        userId: post.userId,
+        title: 'Scheduled Post Published',
+        message: `Your scheduled ${post.platform} post has been published successfully.`,
+        type: 'content_published',
+        link: '/scheduler',
+        metadata: { platform: post.platform, postId: result.postId, scheduledPostId: post._id.toString() }
+      });
+
       console.log(`[Worker] Successfully published ${post.platform} post.`);
     } catch (error) {
       post.attempts += 1;
@@ -57,6 +67,15 @@ async function processDuePosts() {
       if (post.attempts >= post.maxAttempts) {
         post.status = 'failed';
         console.error(`[Worker] Post failed permanently after ${post.attempts} attempts:`, error.message);
+
+        await createNotification({
+          userId: post.userId,
+          title: 'Publishing Failed',
+          message: `Your scheduled ${post.platform} post failed to publish after multiple attempts: ${post.lastError}`,
+          type: 'publish_failed',
+          link: '/scheduler',
+          metadata: { platform: post.platform, error: post.lastError, scheduledPostId: post._id.toString() }
+        });
       } else {
         const backoffMs = Math.min(1000 * 60 * 5, 1000 * 60 * Math.pow(2, post.attempts));
         post.scheduledTime = new Date(Date.now() + backoffMs);

@@ -20,6 +20,7 @@ import Terms from "./pages/public/Terms";
 import Dashboard from "./pages/Dashboard";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
+import Notifications from "./pages/Notifications";
 import Competitors from "./pages/Competitors";
 import Insights from "./pages/Insights";
 import ContentGenerator from "./pages/ContentGenerator";
@@ -85,6 +86,7 @@ function App() {
             }
           >
             <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/notifications" element={<Notifications />} />
             <Route path="/competitors" element={<Competitors />} />
             <Route path="/competitors/:id" element={<CompetitorDetail />} />
             <Route path="/insights" element={<Insights />} />

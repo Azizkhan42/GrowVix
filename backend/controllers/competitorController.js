@@ -3,6 +3,7 @@ import Post from '../models/Post.js';
 import CompetitorAnalysis from '../models/CompetitorAnalysis.js';
 import { analyzeCompetitorContent } from '../services/aiService.js';
 import { fetchInstagramData, fetchWebsiteData, extractUsername } from '../services/apifyService.js';
+import { createNotification } from '../services/notificationService.js';
 
 export const addCompetitor = async (req, res) => {
   try {
@@ -400,6 +401,15 @@ export const analyzeCompetitor = async (req, res) => {
     competitor.lastAnalyzed = new Date();
     competitor.digitalScore = score;
     await competitor.save();
+
+    await createNotification({
+      userId: req.user.id,
+      title: 'Competitor Analysis Completed',
+      message: `Analysis for "${competitor.name}" has been completed. Review insights and recommendations.`,
+      type: 'competitor_analysis_success',
+      link: `/competitors/${competitor._id}`,
+      metadata: { competitorId: competitor._id.toString(), competitorName: competitor.name }
+    });
 
     res.json({ analysis: savedAnalysis, aiSummary: savedAnalysis.aiSummary });
   } catch (error) {

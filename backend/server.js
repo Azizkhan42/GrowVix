@@ -14,6 +14,7 @@ import socialRoutes from './routes/socialRoutes.js';
 import businessRoutes from './routes/businessRoutes.js';
 import intelligenceRoutes from './routes/intelligenceRoutes.js';
 import imageRoutes from './routes/imageRoutes.js';
+import notificationRoutes from './routes/notificationRoutes.js';
 
 import { startWorker } from './worker.js';
 
@@ -99,6 +100,7 @@ app.use('/api/social', socialRoutes);
 app.use('/api/business', businessRoutes);
 app.use('/api/intelligence', intelligenceRoutes);
 app.use('/api/images', imageRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 // ==========================================
 // 3b. ROUTE REGISTRATION DIAGNOSTICS
@@ -115,6 +117,7 @@ console.log('   - /api/business');
 console.log('   - /api/intelligence');
 console.log('   - /api/images (image generation, quota, styles)');
 console.log('   - /api/images/serve (static image files)');
+console.log('   - /api/notifications (notification management)');
 
 // ==========================================
 // 4. HOME ROUTE

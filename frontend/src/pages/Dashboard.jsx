@@ -21,6 +21,7 @@ import HealthScoreCard from '../components/dashboard/HealthScoreCard';
 import TopPostsCard from '../components/dashboard/TopPostsCard';
 import RecommendationsSection from '../components/dashboard/RecommendationsSection';
 import QuickActions from '../components/dashboard/QuickActions';
+import WatchDemo from '../components/WatchDemo';
 
 function DashboardSkeleton() {
   return (
@@ -47,6 +48,9 @@ export default function Dashboard() {
   const [score, setScore] = useState(null);
   const [recommendations, setRecommendations] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [watchDemoOpen, setWatchDemoOpen] = useState(false);
+
+  const handleWatchDemo = () => setWatchDemoOpen(true);
 
   useEffect(() => {
     let active = true;
@@ -138,7 +142,7 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6">
-      <WelcomeBanner name={user?.name || 'User'} onAddCompetitor={addCompetitor} />
+      <WelcomeBanner name={user?.name || 'User'} onAddCompetitor={addCompetitor} onWatchDemo={handleWatchDemo} />
 
       {data?.facebookPageData?.isRealData && (
         <div className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white p-5 rounded-2xl shadow-md flex flex-col md:flex-row items-center justify-between gap-4">
@@ -182,6 +186,11 @@ export default function Dashboard() {
       <RecommendationsSection recommendations={recommendations} />
 
       <QuickActions actions={quickActions} />
+
+      <WatchDemo
+        isOpen={watchDemoOpen}
+        onClose={() => setWatchDemoOpen(false)}
+      />
     </div>
   );
 }
