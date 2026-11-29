@@ -1,4 +1,3 @@
-
 import { useState, useEffect, useRef } from "react";
 import {
   Bell,
@@ -202,7 +201,7 @@ export default function NotificationDropdown({ isOpen, onClose }) {
 
           if (isOpen === undefined) {
             setAnchorEl(
-              open ? null : document.getElementById("notification-bell")
+              open ? null : document.getElementById("notification-bell"),
             );
           }
 
@@ -240,9 +239,7 @@ export default function NotificationDropdown({ isOpen, onClose }) {
                 Notifications
               </h3>
 
-              <p className="text-xs text-slate-500">
-                {unreadCount} unread
-              </p>
+              <p className="text-xs text-slate-500">{unreadCount} unread</p>
             </div>
 
             <div className="flex items-center gap-2">
@@ -280,14 +277,9 @@ export default function NotificationDropdown({ isOpen, onClose }) {
           {/* Empty State */}
           {!loading && notifications.length === 0 && (
             <div className="px-4 py-8 text-center">
-              <Bell
-                size={32}
-                className="mx-auto mb-3 text-slate-300"
-              />
+              <Bell size={32} className="mx-auto mb-3 text-slate-300" />
 
-              <p className="text-sm text-slate-500">
-                No notifications yet
-              </p>
+              <p className="text-sm text-slate-500">No notifications yet</p>
 
               <p className="text-xs text-slate-400 mt-0.5">
                 Generate content or connect accounts to receive notifications.
@@ -321,9 +313,7 @@ export default function NotificationDropdown({ isOpen, onClose }) {
                     <div
                       className={`flex shrink-0 items-center justify-center rounded-md p-1.5 ${
                         notificationConfig.bg || "bg-slate-100"
-                      } ${
-                        notificationConfig.color || "text-slate-600"
-                      }`}
+                      } ${notificationConfig.color || "text-slate-600"}`}
                     >
                       <Icon size={14} />
                     </div>
