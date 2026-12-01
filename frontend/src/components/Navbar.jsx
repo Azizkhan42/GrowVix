@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { LogOut, Menu, Search, Settings as SettingsIcon, ChevronDown, User, Crown } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
-import { useNotifications } from '../context/NotificationContext';
 import { useNavigate, Link } from 'react-router-dom';
 import NotificationDropdown from './NotificationDropdown';
 
@@ -12,7 +11,6 @@ function planLabel(plan) {
 
 export default function Navbar({ onOpenSidebar }) {
   const { user, logout } = useAuth();
-  const { unreadCount } = useNotifications();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const [notificationOpen, setNotificationOpen] = useState(false);
@@ -51,7 +49,7 @@ export default function Navbar({ onOpenSidebar }) {
     .toUpperCase();
 
   return (
-    <header className="z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-app-border bg-white px-4 sm:px-6">
+    <header className="z-30 relative flex h-16 shrink-0 items-center justify-between gap-3 border-b border-app-border bg-white px-4 sm:px-6">
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <button
           onClick={onOpenSidebar}
@@ -79,6 +77,7 @@ export default function Navbar({ onOpenSidebar }) {
         <NotificationDropdown
           isOpen={notificationOpen}
           onClose={() => setNotificationOpen(false)}
+          onToggle={() => setNotificationOpen((prev) => !prev)}
         />
 
         <Link
@@ -123,7 +122,7 @@ export default function Navbar({ onOpenSidebar }) {
           {menuOpen && (
             <div
               role="menu"
-              className="animate-rise absolute right-0 top-full z-40 mt-2 w-60 overflow-hidden rounded-2xl border border-app-border bg-white p-1.5 shadow-lift"
+              className="animate-rise absolute right-0 top-full z-40 mt-2 w-[240px] sm:w-60 max-w-[calc(100vw-1rem)] overflow-hidden rounded-2xl border border-app-border bg-white p-1.5 shadow-lift"
             >
               <div className="flex items-center gap-3 rounded-xl px-3 py-2.5">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full gradient-brand text-sm font-bold text-white">

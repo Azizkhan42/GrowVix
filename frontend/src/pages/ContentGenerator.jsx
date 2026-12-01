@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
+import ContentHistory from '../components/ContentHistory';
 
 const IMAGE_STYLES = [
   { label: 'Product Photography', value: 'Product photography' },
@@ -50,7 +51,6 @@ export default function ContentGenerator() {
 
   const [loading, setLoading] = useState(false);
   const [generatedContent, setGeneratedContent] = useState(null);
-  const [history, setHistory] = useState([]);
   const [copied, setCopied] = useState(false);
   const [activeVariation, setActiveVariation] = useState(0);
   const [showIdeas, setShowIdeas] = useState(false);
@@ -70,19 +70,9 @@ export default function ContentGenerator() {
   const [regenerating, setRegenerating] = useState(false);
 
   useEffect(() => {
-    fetchHistory();
     fetchConnectedAccounts();
     fetchImageQuota();
   }, []);
-
-  const fetchHistory = async () => {
-    try {
-      const { data } = await api.get('/content');
-      setHistory(data);
-    } catch (err) {
-      console.error(err);
-    }
-  };
 
   const fetchConnectedAccounts = async () => {
     try {
@@ -111,7 +101,6 @@ export default function ContentGenerator() {
     try {
       const { data } = await api.post('/content/generate', formData);
       setGeneratedContent(data);
-      fetchHistory();
       if (formData.includeImage) {
         await handleGenerateImage({ regenerate: false, contentData: data });
       }
@@ -246,7 +235,6 @@ export default function ContentGenerator() {
         imageUrl: generatedContent?.imageUrl || '',
       });
       setPublishMsg(data.message || 'Published successfully!');
-      fetchHistory();
     } catch (err) {
       setPublishMsg(err.response?.data?.message || 'Publish failed. Check connection and try again.');
     } finally {
@@ -595,23 +583,7 @@ export default function ContentGenerator() {
         </div>
       )}
 
-      {history.length > 0 && (
-        <div className="glass-card p-6 relative z-10">
-          <h2 className="text-lg font-semibold text-slate-900 mb-4">Generated Content History</h2>
-          <div className="space-y-3 max-h-80 overflow-y-auto">
-            {history.map(item => (
-              <div key={item._id} className="bg-slate-50 rounded-xl p-4 border border-app-border">
-                <div className="flex items-center gap-2 mb-2">
-                  <span className="text-xs px-2 py-0.5 rounded-md bg-violet-50 text-violet-600 capitalize">{item.platform}</span>
-                  <span className="text-xs text-slate-500">{new Date(item.createdAt).toLocaleDateString()}</span>
-                  {item.engagementScore?.overall > 0 && <span className="text-xs text-slate-500">Score: {item.engagementScore.overall}/100</span>}
-                </div>
-                <p className="text-sm text-slate-600 line-clamp-2">{item.caption}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      <ContentHistory />
 
       {showScheduleModal && (
         <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">

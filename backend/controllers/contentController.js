@@ -256,7 +256,39 @@ export const generateContent = async (req, res) => {
 
 export const getContent = async (req, res) => {
   try {
-    const contentList = await Content.find({ userId: req.user.id }).sort({ createdAt: -1 });
+    const { page = 1, limit = 20, platform, status, search, date } = req.query;
+
+    const query = { userId: req.user.id };
+    if (platform) query.platform = platform;
+    if (status) query.status = status;
+    if (search) {
+      const safeSearch = String(search).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      query.$or = [
+        { topic: { $regex: safeSearch, $options: 'i' } },
+        { caption: { $regex: safeSearch, $options: 'i' } },
+        { hashtags: { $regex: safeSearch, $options: 'i' } },
+      ];
+    }
+    if (date) {
+      const now = new Date();
+      let since = null;
+      if (date === 'today') {
+        since = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      } else if (date === '7d') {
+        since = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+      } else if (date === '30d') {
+        since = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+      }
+      if (since) query.createdAt = { $gte: since };
+    }
+
+    const skip = (parseInt(page, 10) - 1) * parseInt(limit, 10);
+
+    const [contentList, total] = await Promise.all([
+      Content.find(query).sort({ createdAt: -1 }).skip(skip).limit(parseInt(limit, 10)),
+      Content.countDocuments(query),
+    ]);
+
     const sanitized = contentList.map((item) => {
       const obj = item.toObject();
       if (obj.imageUrl && /pollinations/i.test(obj.imageUrl)) {
@@ -264,7 +296,75 @@ export const getContent = async (req, res) => {
       }
       return obj;
     });
-    res.json(sanitized);
+
+    res.json({
+      content: sanitized,
+      total,
+      page: parseInt(page, 10),
+      limit: parseInt(limit, 10),
+      hasMore: skip + sanitized.length < total,
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+export const getContentById = async (req, res) => {
+  try {
+    const content = await Content.findOne({ _id: req.params.id, userId: req.user.id });
+    if (!content) return res.status(404).json({ message: 'Content not found' });
+
+    const obj = content.toObject();
+    if (obj.imageUrl && /pollinations/i.test(obj.imageUrl)) {
+      obj.imageUrl = '';
+    }
+
+    res.json(obj);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+export const updateContent = async (req, res) => {
+  try {
+    const {
+      caption,
+      topic,
+      hashtags,
+      imageUrl,
+      contentType,
+      objective,
+      tone,
+      platform,
+      status,
+    } = req.body;
+
+    const content = await Content.findOne({ _id: req.params.id, userId: req.user.id });
+    if (!content) return res.status(404).json({ message: 'Content not found' });
+
+    const updateFields = {};
+    if (caption !== undefined) updateFields.caption = caption;
+    if (topic !== undefined) updateFields.topic = topic;
+    if (hashtags !== undefined) updateFields.hashtags = normalizeHashtags(hashtags);
+    if (imageUrl !== undefined) updateFields.imageUrl = imageUrl;
+    if (contentType !== undefined) updateFields.contentType = contentType;
+    if (objective !== undefined) updateFields.objective = objective;
+    if (tone !== undefined) updateFields.tone = tone;
+    if (platform !== undefined) updateFields.platform = platform;
+    if (status !== undefined) updateFields.status = status;
+
+    const updated = await Content.findOneAndUpdate(
+      { _id: req.params.id, userId: req.user.id },
+      { $set: updateFields },
+      { new: true, runValidators: true }
+    );
+
+    const obj = updated.toObject();
+    if (obj.imageUrl && /pollinations/i.test(obj.imageUrl)) {
+      obj.imageUrl = '';
+    }
+
+    res.json(obj);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -276,6 +376,54 @@ export const deleteContent = async (req, res) => {
     if (!content) return res.status(404).json({ message: 'Content not found' });
     await content.deleteOne();
     res.json({ id: req.params.id });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+export const createContent = async (req, res) => {
+  try {
+    const {
+      caption,
+      topic,
+      hashtags,
+      imageUrl,
+      contentType,
+      objective,
+      tone,
+      platform,
+      status,
+      variations,
+      engagementScore,
+    } = req.body;
+
+    if (!caption || !platform) {
+      return res.status(400).json({ message: 'Caption and platform are required' });
+    }
+
+    const created = await Content.create({
+      userId: req.user.id,
+      platform,
+      caption,
+      topic: topic || '',
+      hashtags: normalizeHashtags(hashtags),
+      imageUrl: imageUrl || '',
+      contentType: contentType || 'post',
+      objective: objective || 'engagement',
+      tone: tone || 'Professional',
+      status: status || 'draft',
+      variations: Array.isArray(variations) ? variations : [],
+      engagementScore: engagementScore || {
+        overall: 0, hook: 0, value: 0, clarity: 0, emotionalAppeal: 0, cta: 0, audienceRelevance: 0, explanation: ''
+      },
+    });
+
+    const obj = created.toObject();
+    if (obj.imageUrl && /pollinations/i.test(obj.imageUrl)) {
+      obj.imageUrl = '';
+    }
+
+    res.status(201).json(obj);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

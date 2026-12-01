@@ -109,7 +109,7 @@ const TYPE_CONFIG = {
   },
 };
 
-export default function NotificationDropdown({ isOpen, onClose }) {
+export default function NotificationDropdown({ isOpen, onClose, onToggle }) {
   const {
     notifications,
     unreadCount,
@@ -203,9 +203,11 @@ export default function NotificationDropdown({ isOpen, onClose }) {
             setAnchorEl(
               open ? null : document.getElementById("notification-bell"),
             );
+            return;
           }
 
-          if (!open) onClose?.();
+          // Controlled mode: ask the parent to toggle the dropdown.
+          onToggle?.();
         }}
         id="notification-bell"
         aria-label="Notifications"
@@ -228,7 +230,7 @@ export default function NotificationDropdown({ isOpen, onClose }) {
       {open && (
         <div
           ref={dropdownRef}
-          className="animate-rise absolute right-0 mt-2 w-80 overflow-hidden rounded-2xl border border-app-border bg-white p-1 shadow-lift z-40"
+          className="animate-rise absolute right-0 mt-2 w-[260px] sm:w-80 max-w-[calc(100vw-1rem)] overflow-hidden rounded-2xl border border-app-border bg-white p-1 shadow-lift z-40"
           role="menu"
           aria-label="Notifications dropdown"
         >
