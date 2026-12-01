@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Globe, MapPin, Briefcase, TrendingUp, BarChart2, Users, MessageCircle, Heart, Share2, Loader2, Download, Instagram, CheckCircle2, AlertCircle, ShieldAlert, Sparkles, Target, Layers } from 'lucide-react';
+import { ArrowLeft, Globe, MapPin, Briefcase, TrendingUp, BarChart2, Users, MessageCircle, Heart, Share2, Loader2, Download, Instagram, CheckCircle2, AlertCircle, ShieldAlert, Sparkles, Target, Layers, ExternalLink } from 'lucide-react';
 import api from '../services/api';
 
 export default function CompetitorDetail() {
