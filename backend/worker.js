@@ -31,7 +31,7 @@ export const startWorker = () => {
 async function processDuePosts() {
   const now = new Date();
   const duePosts = await ScheduledPost.find({
-    status: 'pending',
+    status: { $in: ['pending', 'scheduled', 'approved'] },
     scheduledTime: { $lte: now }
   });
 

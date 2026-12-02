@@ -1137,3 +1137,304 @@ export const deleteScheduledPost = async (req, res) => {
     });
   }
 };
+
+
+// ==========================================
+// CREATE CALENDAR POST (flexible: draft/approval/schedule)
+// POST /api/social/scheduled
+// ==========================================
+
+export const createCalendarPost = async (req, res) => {
+  try {
+
+    const {
+      platform,
+      title,
+      content,
+      imageUrl,
+      mediaType,
+      scheduledTime,
+      status,
+      timezone,
+      assignedTo
+    } = req.body;
+
+    if (!platform || !content) {
+      return res.status(400).json({
+        message: 'Platform and content are required.'
+      });
+    }
+
+    const postStatus = status || 'draft';
+    const finalTime = scheduledTime ? new Date(scheduledTime) : null;
+
+    if (!['draft','pending_approval','approved'].includes(postStatus) && (!finalTime || Number.isNaN(finalTime.getTime()))) {
+      return res.status(400).json({
+        message: 'A valid scheduled time is required for scheduled/approved posts.'
+      });
+    }
+
+    if (!['draft','pending_approval','approved','scheduled','published','failed','cancelled'].includes(postStatus)) {
+      return res.status(400).json({
+        message: 'Invalid status.'
+      });
+    }
+
+    const created = await ScheduledPost.create({
+      userId: req.user.id,
+      platform,
+      title: title || '',
+      content,
+      imageUrl: imageUrl || '',
+      mediaType: mediaType || 'image',
+      scheduledTime: finalTime || new Date(),
+      status: postStatus,
+      timezone: timezone || 'UTC',
+      assignedTo: assignedTo || ''
+    });
+
+    await createNotification({
+      userId: req.user.id,
+      title: postStatus === 'draft' ? 'Draft Saved' : 'Post Scheduled',
+      message: postStatus === 'draft'
+        ? `Your draft "${title || content.slice(0, 40)}" has been saved to the calendar.`
+        : `Your ${platform} post "${title || content.slice(0, 40)}" has been scheduled.`,
+      type: postStatus === 'draft' ? 'content_scheduled' : 'content_scheduled',
+      link: '/content-calendar',
+      metadata: { postId: created._id.toString(), platform, status: postStatus }
+    });
+
+    return res.status(201).json(created);
+
+  } catch (error) {
+    return res.status(500).json({
+      message: error.message
+    });
+  }
+};
+
+
+// ==========================================
+// UPDATE SCHEDULED POST
+// PUT /api/social/scheduled/:id
+// ==========================================
+
+export const updateScheduledPost = async (req, res) => {
+  try {
+
+    const post = await ScheduledPost.findOne({
+      _id: req.params.id,
+      userId: req.user.id
+    });
+
+    if (!post) {
+      return res.status(404).json({
+        message: 'Scheduled post not found.'
+      });
+    }
+
+    const {
+      platform,
+      title,
+      content,
+      imageUrl,
+      mediaType,
+      scheduledTime,
+      status,
+      timezone,
+      assignedTo
+    } = req.body;
+
+    if (platform !== undefined) post.platform = platform;
+    if (title !== undefined) post.title = title;
+    if (content !== undefined) post.content = content;
+    if (imageUrl !== undefined) post.imageUrl = imageUrl;
+    if (mediaType !== undefined) post.mediaType = mediaType;
+    if (scheduledTime !== undefined) post.scheduledTime = new Date(scheduledTime);
+    if (status !== undefined) post.status = status;
+    if (timezone !== undefined) post.timezone = timezone;
+    if (assignedTo !== undefined) post.assignedTo = assignedTo;
+
+    await post.save();
+
+    return res.json(post);
+
+  } catch (error) {
+    return res.status(500).json({
+      message: error.message
+    });
+  }
+};
+
+
+// ==========================================
+// DUPLICATE SCHEDULED POST
+// POST /api/social/scheduled/:id/duplicate
+// ==========================================
+
+export const duplicateScheduledPost = async (req, res) => {
+  try {
+
+    const post = await ScheduledPost.findOne({
+      _id: req.params.id,
+      userId: req.user.id
+    });
+
+    if (!post) {
+      return res.status(404).json({
+        message: 'Scheduled post not found.'
+      });
+    }
+
+    const duplicated = await ScheduledPost.create({
+      userId: req.user.id,
+      platform: post.platform,
+      title: post.title ? `Copy of ${post.title}` : 'Copy of post',
+      content: post.content,
+      imageUrl: post.imageUrl,
+      mediaType: post.mediaType,
+      scheduledTime: post.scheduledTime,
+      status: 'draft',
+      timezone: post.timezone,
+      assignedTo: post.assignedTo
+    });
+
+    await createNotification({
+      userId: req.user.id,
+      title: 'Content Duplicated',
+      message: `A copy of "${post.title || post.content.slice(0, 40)}" has been created as a draft.`,
+      type: 'content_scheduled',
+      link: '/content-calendar',
+      metadata: { postId: duplicated._id.toString(), originalId: post._id.toString(), platform: post.platform }
+    });
+
+    return res.status(201).json(duplicated);
+
+  } catch (error) {
+    return res.status(500).json({
+      message: error.message
+    });
+  }
+};
+
+
+// ==========================================
+// UPDATE SCHEDULED POST STATUS
+// PATCH /api/social/scheduled/:id/status
+// ==========================================
+
+export const updateScheduledPostStatus = async (req, res) => {
+  try {
+
+    const { status } = req.body;
+
+    if (!status) {
+      return res.status(400).json({
+        message: 'Status is required.'
+      });
+    }
+
+    const post = await ScheduledPost.findOne({
+      _id: req.params.id,
+      userId: req.user.id
+    });
+
+    if (!post) {
+      return res.status(404).json({
+        message: 'Scheduled post not found.'
+      });
+    }
+
+    post.status = status;
+    if (status === 'published') post.publishedAt = new Date();
+    await post.save();
+
+    return res.json({
+      message: 'Status updated.',
+      post: { _id: post._id, status: post.status }
+    });
+
+  } catch (error) {
+    return res.status(500).json({
+      message: error.message
+    });
+  }
+};
+
+
+// ==========================================
+// SCHEDULING INSIGHTS (smart posting time recommendations)
+// GET /api/social/best-time
+// ==========================================
+
+export const getSchedulingInsights = async (req, res) => {
+  try {
+
+    const { platform } = req.query;
+
+    const posts = await ScheduledPost.find({
+      userId: req.user.id,
+      status: { $in: ['published', 'failed'] }
+    }).sort({ scheduledTime: -1 });
+
+    const byHour = {};
+    const byWeekday = {};
+
+    posts.forEach(p => {
+      const d = new Date(p.scheduledTime);
+      if (Number.isNaN(d.getTime())) return;
+      const h = d.getHours();
+      const w = d.getDay();
+      byHour[h] = (byHour[h] || 0) + 1;
+      byWeekday[w] = (byWeekday[w] || 0) + 1;
+    });
+
+    const topHours = Object.entries(byHour)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3)
+      .map(([h]) => parseInt(h));
+
+    const topWeekdays = Object.entries(byWeekday)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3)
+      .map(([w]) => ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][parseInt(w)]);
+
+    const historical = posts.length > 0;
+
+    const suggestions = [];
+
+    const platforms = platform ? [platform] : ['instagram','linkedin','facebook'];
+
+    const dayNames = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+
+    platforms.forEach(plat => {
+      const baseHour = topHours.length ? topHours[0] : 10;
+      const baseDay = topWeekdays.length ? topWeekdays[0] : 'Tuesday';
+      suggestions.push({
+        platform: plat,
+        recommendedDay: baseDay,
+        recommendedHour: baseHour,
+        recommendedTime: `${baseHour}:00`,
+        reasoning: historical
+          ? `Based on your historical scheduled activity on ${plat}, posts around ${baseHour}:00 on ${baseDay} have seen the most volume.`
+          : 'General recommendation based on typical business posting patterns. Connect more content history for personalized insights.'
+        ,
+        personalized: historical
+      });
+    });
+
+    return res.json({
+      historical,
+      topHours,
+      topWeekdays,
+      suggestions
+    });
+
+  } catch (error) {
+    return res.status(500).json({
+      message: error.message
+    });
+  }
+};
+
+

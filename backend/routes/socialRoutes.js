@@ -9,7 +9,12 @@ import {
   publishPost,
   schedulePost,
   getScheduledPosts,
-  deleteScheduledPost
+  deleteScheduledPost,
+  createCalendarPost,
+  updateScheduledPost,
+  duplicateScheduledPost,
+  updateScheduledPostStatus,
+  getSchedulingInsights
 } from '../controllers/socialController.js';
 import { protect } from '../middleware/authMiddleware.js';
 
@@ -30,5 +35,14 @@ router.post('/post', protect, publishPost);
 router.post('/schedule', protect, schedulePost);
 router.get('/scheduled', protect, getScheduledPosts);
 router.delete('/scheduled/:id', protect, deleteScheduledPost);
+
+// Calendar management (advanced)
+router.post('/scheduled', protect, createCalendarPost);
+router.put('/scheduled/:id', protect, updateScheduledPost);
+router.post('/scheduled/:id/duplicate', protect, duplicateScheduledPost);
+router.patch('/scheduled/:id/status', protect, updateScheduledPostStatus);
+
+// Smart scheduling insights
+router.get('/best-time', protect, getSchedulingInsights);
 
 export default router;

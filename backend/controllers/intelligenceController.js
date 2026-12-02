@@ -50,11 +50,11 @@ export const getRecommendations = async (req, res) => {
   try {
     const existingRecs = await Recommendation.find({
       userId: req.user.id,
-      isDismissed: false
-    }).sort({ generatedAt: -1 }).limit(20);
+      status: { $ne: 'dismissed' }
+    }).sort({ generatedAt: -1 }).limit(50);
 
     if (existingRecs.length > 0) {
-      return res.json(existingRecs);
+      return res.json(existingRecs.map(enrichRecommendation));
     }
 
     const score = await calculateDigitalScore(req.user.id);
@@ -98,17 +98,21 @@ export const getRecommendations = async (req, res) => {
           userId: req.user.id,
           type: rec.type || 'medium',
           category: rec.category || 'strategy',
-          problem: rec.problem,
+          title: rec.title || rec.problem || '',
+          problem: rec.problem || rec.title || '',
           evidence: rec.evidence,
           recommendation: rec.recommendation,
+          suggestedAction: rec.suggestedAction || rec.recommendation || '',
           expectedBenefit: rec.expectedBenefit || '',
           estimatedEffort: rec.estimatedEffort || 'medium',
-          reason: rec.reason || ''
+          reason: rec.reason || '',
+          platform: rec.platform || '',
+          status: 'new'
         })
       )
     );
 
-    res.json(savedRecs);
+    res.json(savedRecs.map(enrichRecommendation));
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -118,9 +122,44 @@ export const dismissRecommendation = async (req, res) => {
   try {
     const rec = await Recommendation.findOne({ _id: req.params.id, userId: req.user.id });
     if (!rec) return res.status(404).json({ message: 'Recommendation not found' });
+    rec.status = 'dismissed';
     rec.isDismissed = true;
     await rec.save();
     res.json({ message: 'Recommendation dismissed' });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+export const implementRecommendation = async (req, res) => {
+  try {
+    const rec = await Recommendation.findOne({ _id: req.params.id, userId: req.user.id });
+    if (!rec) return res.status(404).json({ message: 'Recommendation not found' });
+    rec.status = 'implemented';
+    rec.isImplemented = true;
+    await rec.save();
+    res.json({ message: 'Recommendation marked as implemented', recommendation: rec });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+export const getRecommendationStats = async (req, res) => {
+  try {
+    const [total, newCount, highCount, implementedCount, dismissedCount] = await Promise.all([
+      Recommendation.countDocuments({ userId: req.user.id }),
+      Recommendation.countDocuments({ userId: req.user.id, status: 'new' }),
+      Recommendation.countDocuments({ userId: req.user.id, type: { $in: ['critical', 'high'] }, status: { $ne: 'dismissed' } }),
+      Recommendation.countDocuments({ userId: req.user.id, status: 'implemented' }),
+      Recommendation.countDocuments({ userId: req.user.id, status: 'dismissed' })
+    ]);
+    return res.json({
+      total,
+      new: newCount,
+      highPriority: highCount,
+      implemented: implementedCount,
+      dismissed: dismissedCount
+    });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -284,3 +323,13 @@ function buildFallbackRecommendations(score, gapData, contentPerformance) {
 
   return { recommendations: recs };
 }
+
+function enrichRecommendation(rec) {
+  const obj = rec.toObject ? rec.toObject() : rec;
+  obj.title = obj.title || obj.problem || '';
+  obj.suggestedAction = obj.suggestedAction || obj.recommendation || '';
+  obj.platform = obj.platform || '';
+  obj.categoryLabel = obj.category.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+  return obj;
+}
+

@@ -42,3 +42,10 @@
 [Competitor Refresh Error]: getaddrinfo ENOTFOUND ac-11svtwa-shard-00-02.39qe0el.mongodb.net
 [Worker Error]: connect ETIMEDOUT 159.41.251.250:27017
 [Competitor Refresh Error]: connect ETIMEDOUT 159.41.251.250:27017
+[Worker Error]: getaddrinfo ENOTFOUND ac-11svtwa-shard-00-02.39qe0el.mongodb.net
+[Worker Error]: getaddrinfo ENOTFOUND ac-11svtwa-shard-00-02.39qe0el.mongodb.net
+[Worker Error]: connect ETIMEDOUT 159.41.251.250:27017
+[Worker Error]: getaddrinfo ENOTFOUND ac-11svtwa-shard-00-02.39qe0el.mongodb.net
+[Worker Error]: write ECONNRESET
+[Worker Error]: getaddrinfo ENOTFOUND ac-11svtwa-shard-00-02.39qe0el.mongodb.net
+[Competitor Refresh Error]: getaddrinfo ENOTFOUND ac-11svtwa-shard-00-02.39qe0el.mongodb.net
