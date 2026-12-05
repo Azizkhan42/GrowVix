@@ -53,9 +53,9 @@ export default function PricingModal({ isOpen, onClose }) {
     }
   };
 
-  return (
-    <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-md z-[100] flex items-start sm:items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-white border border-app-border rounded-3xl w-full max-w-4xl overflow-hidden shadow-2xl animate-rise my-8">
+    return (
+      <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-md z-[100] flex items-center justify-center p-4 overflow-y-auto min-h-[100dvh]">
+        <div className="bg-white border border-app-border rounded-3xl w-full max-w-[600px] max-w-full overflow-hidden shadow-2xl animate-rise my-4 sm:my-8">
         <div className="px-5 py-4 sm:px-6 sm:py-5 border-b border-app-border flex justify-between items-center gap-3 bg-slate-50">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="w-9 h-9 shrink-0 rounded-xl gradient-brand flex items-center justify-center text-white">
@@ -63,7 +63,7 @@ export default function PricingModal({ isOpen, onClose }) {
             </span>
             <div className="min-w-0">
               <h3 className="text-lg sm:text-xl font-bold text-slate-900">Choose Your Plan</h3>
-              <p className="text-xs text-slate-500 truncate sm:whitespace-normal">All prices are monthly in Pakistani Rupees (Rs.).</p>
+              <p className="text-xs text-slate-500 whitespace-normal">All prices are monthly in Pakistani Rupees (Rs.).</p>
             </div>
           </div>
           <button onClick={onClose} aria-label="Close" className="shrink-0 text-slate-400 hover:text-slate-900 transition-colors p-2 rounded-xl hover:bg-slate-200/50">

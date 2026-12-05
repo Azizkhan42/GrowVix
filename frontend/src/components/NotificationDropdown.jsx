@@ -230,7 +230,7 @@ export default function NotificationDropdown({ isOpen, onClose, onToggle }) {
       {open && (
         <div
           ref={dropdownRef}
-          className="animate-rise absolute right-0 mt-2 w-[260px] sm:w-80 max-w-[calc(100vw-1rem)] overflow-hidden rounded-2xl border border-app-border bg-white p-1 shadow-lift z-40"
+          className="animate-rise absolute right-0 sm:right-auto sm:left-1/2 sm:-translate-x-1/2 mt-2 w-[260px] sm:w-80 max-w-[calc(100vw-1rem)] overflow-hidden rounded-2xl border border-app-border bg-white p-1 shadow-lift z-40"
           role="menu"
           aria-label="Notifications dropdown"
         >
