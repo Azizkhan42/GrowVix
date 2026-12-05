@@ -7,6 +7,7 @@ import {
   getRemainingQuota,
   IMAGE_STYLES,
 } from '../services/cloudflareImageService.js';
+import { checkLimit, incrementUsage } from '../middleware/subscriptionMiddleware.js';
 
 function resolveBackendBaseUrl(req) {
   const forwardedProto = req.headers['x-forwarded-proto'];
@@ -52,6 +53,22 @@ export const generateContentImage = async (req, res) => {
       });
     }
 
+    // Enforce AI image generation limit
+    try {
+      await checkLimit(req.user.id, 'aiImageGenerations');
+    } catch (err) {
+      if (err.statusCode === 403) {
+        return res.status(403).json({
+          message: err.message,
+          upgradeRequired: true,
+          currentPlan: err.currentPlan,
+          limit: err.limit,
+          current: err.current,
+        });
+      }
+      throw err;
+    }
+
     const remaining = getRemainingQuota();
     if (remaining <= 0) {
       return res.status(429).json({
@@ -86,6 +103,13 @@ export const generateContentImage = async (req, res) => {
       } catch (err) {
         console.error('[Image] Content update error:', err.message);
       }
+    }
+
+    // Increment usage only after successful operation
+    try {
+      await incrementUsage(req.user.id, 'aiImageGenerations');
+    } catch (incErr) {
+      console.error('[Image] Usage increment error:', incErr.message);
     }
 
     return res.status(200).json({

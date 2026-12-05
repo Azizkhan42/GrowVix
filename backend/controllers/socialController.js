@@ -4,6 +4,7 @@ import ScheduledPost from '../models/ScheduledPost.js';
 import axios from 'axios';
 import jwt from 'jsonwebtoken';
 import { createNotification } from '../services/notificationService.js';
+import { checkLimit, incrementUsage } from '../middleware/subscriptionMiddleware.js';
 
 // ==========================================
 // CONFIGURATION
@@ -655,6 +656,22 @@ export const connectAccount = async (req, res) => {
       });
     }
 
+    // Enforce connected social accounts limit
+    try {
+      await checkLimit(req.user.id, 'connectedSocialAccounts');
+    } catch (err) {
+      if (err.statusCode === 403) {
+        return res.status(403).json({
+          message: err.message,
+          upgradeRequired: true,
+          currentPlan: err.currentPlan,
+          limit: err.limit,
+          current: err.current,
+        });
+      }
+      throw err;
+    }
+
     const account = await SocialAccount.findOneAndUpdate(
       {
         userId: req.user.id,
@@ -1047,6 +1064,22 @@ export const schedulePost = async (req, res) => {
       });
     }
 
+    // Enforce scheduled posts limit
+    try {
+      await checkLimit(req.user.id, 'scheduledPosts');
+    } catch (err) {
+      if (err.statusCode === 403) {
+        return res.status(403).json({
+          message: err.message,
+          upgradeRequired: true,
+          currentPlan: err.currentPlan,
+          limit: err.limit,
+          current: err.current,
+        });
+      }
+      throw err;
+    }
+
     const scheduled = await ScheduledPost.create({
       userId: req.user.id,
       platform,
@@ -1054,6 +1087,13 @@ export const schedulePost = async (req, res) => {
       imageUrl,
       scheduledTime: scheduledDate
     });
+
+    // Increment usage only after successful operation
+    try {
+      await incrementUsage(req.user.id, 'scheduledPosts');
+    } catch (incErr) {
+      console.error('[Social] Usage increment error:', incErr.message);
+    }
 
     await createNotification({
       userId: req.user.id,
@@ -1180,6 +1220,24 @@ export const createCalendarPost = async (req, res) => {
       });
     }
 
+    // Enforce scheduled posts limit for scheduled/approved posts
+    if (postStatus === 'scheduled' || postStatus === 'approved') {
+      try {
+        await checkLimit(req.user.id, 'scheduledPosts');
+      } catch (err) {
+        if (err.statusCode === 403) {
+          return res.status(403).json({
+            message: err.message,
+            upgradeRequired: true,
+            currentPlan: err.currentPlan,
+            limit: err.limit,
+            current: err.current,
+          });
+        }
+        throw err;
+      }
+    }
+
     const created = await ScheduledPost.create({
       userId: req.user.id,
       platform,
@@ -1192,6 +1250,15 @@ export const createCalendarPost = async (req, res) => {
       timezone: timezone || 'UTC',
       assignedTo: assignedTo || ''
     });
+
+    // Increment usage only after successful operation
+    if (postStatus === 'scheduled' || postStatus === 'approved') {
+      try {
+        await incrementUsage(req.user.id, 'scheduledPosts');
+      } catch (incErr) {
+        console.error('[Social] Usage increment error:', incErr.message);
+      }
+    }
 
     await createNotification({
       userId: req.user.id,

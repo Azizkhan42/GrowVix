@@ -1,6 +1,8 @@
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcrypt';
 import User from '../models/User.js';
+import UserSubscription from '../models/UserSubscription.js';
+import { getPlanDefinition, isPaidPlan } from '../config/planDefinitions.js';
 
 const generateToken = (id) => {
   return jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: '30d' });
@@ -133,20 +135,101 @@ export const changePassword = async (req, res) => {
 export const updatePlan = async (req, res) => {
   try {
     const { plan } = req.body;
-    if (!['free', 'pro', 'agency'].includes(plan)) {
+    if (!plan || !['free', 'pro', 'agency'].includes(plan)) {
       return res.status(400).json({ message: 'Invalid subscription plan' });
     }
     const user = await User.findById(req.user.id);
     if (!user) return res.status(404).json({ message: 'User not found' });
 
-    user.plan = plan;
+    const planDef = getPlanDefinition(plan);
+    const currentPlan = user.plan || 'free';
+
+    if (currentPlan === plan) {
+      return res.json({
+        _id: user.id,
+        name: user.name,
+        email: user.email,
+        plan: user.plan,
+        message: 'Already on this plan',
+      });
+    }
+
+    if (isPaidPlan(plan)) {
+      // Paid upgrades require manual admin activation (no payment gateway yet).
+      let subscription = await UserSubscription.findOne({ userId: user._id });
+      if (!subscription) {
+        subscription = new UserSubscription({
+          userId: user._id,
+          planId: plan,
+          planName: planDef.name,
+          status: 'pending',
+          monthlyAmount: planDef.priceMonthly,
+          currency: planDef.currency,
+          isPaid: true,
+          activationRequestedAt: new Date(),
+        });
+      } else {
+        subscription.planId = plan;
+        subscription.planName = planDef.name;
+        subscription.status = 'pending';
+        subscription.monthlyAmount = planDef.priceMonthly;
+        subscription.currency = planDef.currency;
+        subscription.isPaid = true;
+        subscription.activationRequestedAt = new Date();
+        subscription.activatedBy = undefined;
+        subscription.activatedAt = undefined;
+      }
+      await subscription.save();
+
+      // user.plan stays unchanged until admin activates.
+      return res.json({
+        _id: user.id,
+        name: user.name,
+        email: user.email,
+        plan: user.plan,
+        requestedPlan: plan,
+        status: 'pending',
+        message: `Upgrade request to ${planDef.name} submitted. Awaiting admin activation.`,
+      });
+    }
+
+    // Free plan: immediate switch.
+    user.plan = 'free';
     await user.save();
+
+    let subscription = await UserSubscription.findOne({ userId: user._id });
+    if (!subscription) {
+      subscription = new UserSubscription({
+        userId: user._id,
+        planId: 'free',
+        planName: 'Free',
+        status: 'active',
+        monthlyAmount: 0,
+        currency: 'PKR',
+        isPaid: false,
+        startDate: new Date(),
+        expiryDate: null,
+      });
+    } else {
+      subscription.planId = 'free';
+      subscription.planName = 'Free';
+      subscription.status = 'active';
+      subscription.monthlyAmount = 0;
+      subscription.currency = 'PKR';
+      subscription.isPaid = false;
+      subscription.startDate = new Date();
+      subscription.expiryDate = null;
+      subscription.cancelledAt = undefined;
+    }
+    await subscription.save();
 
     res.json({
       _id: user.id,
       name: user.name,
       email: user.email,
-      plan: user.plan
+      plan: user.plan,
+      status: 'active',
+      message: 'Switched to Free plan.',
     });
   } catch (error) {
     res.status(500).json({ message: error.message });

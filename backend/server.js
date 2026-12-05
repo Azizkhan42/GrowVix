@@ -15,8 +15,10 @@ import businessRoutes from './routes/businessRoutes.js';
 import intelligenceRoutes from './routes/intelligenceRoutes.js';
 import imageRoutes from './routes/imageRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
+import subscriptionRoutes from './routes/subscriptionRoutes.js';
 
 import { startWorker } from './worker.js';
+import { seedSubscriptionPlans } from './config/planSeeder.js';
 
 dotenv.config();
 
@@ -101,6 +103,7 @@ app.use('/api/business', businessRoutes);
 app.use('/api/intelligence', intelligenceRoutes);
 app.use('/api/images', imageRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/subscription', subscriptionRoutes);
 
 // ==========================================
 // 3b. ROUTE REGISTRATION DIAGNOSTICS
@@ -118,6 +121,7 @@ console.log('   - /api/intelligence');
 console.log('   - /api/images (image generation, quota, styles)');
 console.log('   - /api/images/serve (static image files)');
 console.log('   - /api/notifications (notification management)');
+console.log('   - /api/subscription (subscription plans, usage & management)');
 
 // ==========================================
 // 4. HOME ROUTE
@@ -204,6 +208,9 @@ const startServer = async () => {
     await mongoose.connect(process.env.MONGODB_URI);
 
     console.log('✅ Connected to MongoDB');
+
+    // Seed subscription plans (server-side source of truth)
+    await seedSubscriptionPlans();
 
     // Start background worker
     startWorker();

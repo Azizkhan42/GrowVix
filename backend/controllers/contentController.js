@@ -4,6 +4,7 @@ import Post from '../models/Post.js';
 import BusinessProfile from '../models/BusinessProfile.js';
 import { generateContentWithAI, generateContentIdeas, generateContentCalendar, isGeminiConfigured } from '../services/aiService.js';
 import { createNotification } from '../services/notificationService.js';
+import { checkLimit, incrementUsage } from '../middleware/subscriptionMiddleware.js';
 
 function generateSmartContent(topic, platform, tone, audience, objective) {
   const toneStyles = {
@@ -162,6 +163,22 @@ export const generateContent = async (req, res) => {
       return res.status(400).json({ message: 'Please provide topic and platform' });
     }
 
+    // Enforce AI content generation limit
+    try {
+      await checkLimit(req.user.id, 'aiContentGenerations');
+    } catch (err) {
+      if (err.statusCode === 403) {
+        return res.status(403).json({
+          message: err.message,
+          upgradeRequired: true,
+          currentPlan: err.currentPlan,
+          limit: err.limit,
+          current: err.current,
+        });
+      }
+      throw err;
+    }
+
     let generatedResult = null;
 
     let competitorInsights = null;
@@ -238,6 +255,13 @@ export const generateContent = async (req, res) => {
       },
       status: 'draft'
     });
+
+    // Increment usage only after successful operation
+    try {
+      await incrementUsage(req.user.id, 'aiContentGenerations');
+    } catch (incErr) {
+      console.error('[Content] Usage increment error:', incErr.message);
+    }
 
     await createNotification({
       userId: req.user.id,

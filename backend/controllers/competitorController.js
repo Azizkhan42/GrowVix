@@ -4,6 +4,7 @@ import CompetitorAnalysis from '../models/CompetitorAnalysis.js';
 import { analyzeCompetitorContent } from '../services/aiService.js';
 import { fetchInstagramData, fetchWebsiteData, extractUsername } from '../services/apifyService.js';
 import { createNotification } from '../services/notificationService.js';
+import { checkLimit, incrementUsage } from '../middleware/subscriptionMiddleware.js';
 
 export const addCompetitor = async (req, res) => {
   try {
@@ -47,6 +48,36 @@ export const addCompetitor = async (req, res) => {
 
     if (!website && !instagramProfile && !facebookPage && !linkedinPage && !tiktokProfile && !youtubeChannel) {
       return res.status(400).json({ message: 'Please provide at least one usable analysis source (website or social profile).' });
+    }
+
+    // Enforce business profile and competitor limits
+    try {
+      await checkLimit(req.user.id, 'businessProfiles');
+    } catch (err) {
+      if (err.statusCode === 403) {
+        return res.status(403).json({
+          message: err.message,
+          upgradeRequired: true,
+          currentPlan: err.currentPlan,
+          limit: err.limit,
+          current: err.current,
+        });
+      }
+      throw err;
+    }
+    try {
+      await checkLimit(req.user.id, 'competitorAnalyses');
+    } catch (err) {
+      if (err.statusCode === 403) {
+        return res.status(403).json({
+          message: err.message,
+          upgradeRequired: true,
+          currentPlan: err.currentPlan,
+          limit: err.limit,
+          current: err.current,
+        });
+      }
+      throw err;
     }
 
     const initialStatuses = [];
@@ -347,6 +378,22 @@ export const analyzeCompetitor = async (req, res) => {
   try {
     const competitor = await Competitor.findOne({ _id: req.params.id, userId: req.user.id });
     if (!competitor) return res.status(404).json({ message: 'Competitor not found' });
+
+    // Enforce competitor analysis limit
+    try {
+      await checkLimit(req.user.id, 'competitorAnalyses');
+    } catch (err) {
+      if (err.statusCode === 403) {
+        return res.status(403).json({
+          message: err.message,
+          upgradeRequired: true,
+          currentPlan: err.currentPlan,
+          limit: err.limit,
+          current: err.current,
+        });
+      }
+      throw err;
+    }
 
     let posts = await Post.find({ competitorId: competitor._id }).sort({ postDate: -1 }).limit(25);
 

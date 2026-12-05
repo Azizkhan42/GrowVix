@@ -12,11 +12,13 @@ import {
   Crown,
   Send,
   X,
+  CreditCard,
 } from 'lucide-react';
 import Logo from './Logo';
 
 const NAV_ITEMS = [
   { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
+  { name: 'Subscription', path: '/subscription', icon: CreditCard },
   { name: 'Competitors', path: '/competitors', icon: Users },
   { name: 'AI Insights', path: '/insights', icon: Lightbulb },
   { name: 'Content Gen', path: '/content-generator', icon: PenTool },

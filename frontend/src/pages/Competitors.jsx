@@ -124,7 +124,12 @@ export default function Competitors() {
         navigate(`/competitors/${savedComp._id}`);
       }
     } catch (err) {
-      showToast(err.response?.data?.message || 'Error saving competitor', 'error');
+      const backendMsg = err.response?.data?.message;
+      if (err.response?.data?.upgradeRequired) {
+        showToast(`${backendMsg} Current plan: ${err.response?.data?.currentPlan}.`, 'error');
+      } else {
+        showToast(err.response?.data?.message || 'Error saving competitor', 'error');
+      }
     }
   };
 
@@ -168,8 +173,13 @@ export default function Competitors() {
       await api.post(`/competitors/analyze/${id}`);
       showToast('AI analysis completed successfully');
       fetchCompetitors();
-    } catch {
-      showToast('Failed to run AI analysis', 'error');
+    } catch (err) {
+      const backendMsg = err.response?.data?.message;
+      if (err.response?.data?.upgradeRequired) {
+        showToast(`${backendMsg} Current plan: ${err.response?.data?.currentPlan}.`, 'error');
+      } else {
+        showToast('Failed to run AI analysis', 'error');
+      }
     } finally {
       setAnalyzing(null);
     }

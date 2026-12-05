@@ -31,7 +31,12 @@ export default function Scheduler() {
       setForm({ platform: 'linkedin', content: '', scheduledTime: '', imageUrl: '' });
       fetchPosts();
     } catch (err) {
-      alert(err.response?.data?.message || 'Error scheduling post');
+      const backendMsg = err.response?.data?.message;
+      if (err.response?.data?.upgradeRequired) {
+        alert(`${backendMsg}\nCurrent plan: ${err.response?.data?.currentPlan}\nUpgrade your plan to continue.`);
+      } else {
+        alert(err.response?.data?.message || 'Error scheduling post');
+      }
     } finally {
       setSubmitting(false);
     }

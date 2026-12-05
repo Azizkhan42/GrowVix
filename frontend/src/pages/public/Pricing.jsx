@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Sparkles, CheckCircle2, ArrowRight } from 'lucide-react';
-import { PLANS, getPlanPrice } from '../../data/plans';
+import { Sparkles, CheckCircle2, ArrowRight, Crown } from 'lucide-react';
+import { useAuth } from '../../context/useAuth';
+import { PLANS, getPlan, formatPrice } from '../../data/plans';
 
 export default function Pricing() {
-  const [billingCycle, setBillingCycle] = useState('monthly');
+  const { user } = useAuth();
+  const currentPlanId = user?.plan || 'free';
+  const currentPlan = getPlan(currentPlanId);
 
   return (
     <div className="flex flex-col">
@@ -18,41 +21,12 @@ export default function Pricing() {
             Invest in Growth, Not Complexity
           </h1>
           <p className="text-base sm:text-lg lg:text-xl text-slate-600 max-w-2xl mx-auto leading-relaxed">
-            Choose the ideal plan for your business with clear pricing and no hidden fees.
+            Choose the ideal plan for your business with clear pricing in PKR and no hidden fees.
           </p>
 
-          {/* Billing Toggle */}
-          <div className="flex justify-center">
-            <div
-              role="group"
-              aria-label="Billing cycle"
-              className="inline-flex max-w-full items-center rounded-full bg-slate-200/70 p-1"
-            >
-              <button
-                onClick={() => setBillingCycle('monthly')}
-                aria-pressed={billingCycle === 'monthly'}
-                className={`whitespace-nowrap rounded-full px-4 py-2 text-[11px] sm:text-xs font-semibold transition ${
-                  billingCycle === 'monthly'
-                    ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Monthly Billing
-              </button>
-              <button
-                onClick={() => setBillingCycle('annual')}
-                aria-pressed={billingCycle === 'annual'}
-                className={`whitespace-nowrap rounded-full px-4 py-2 text-[11px] sm:text-xs font-semibold transition flex items-center gap-1.5 ${
-                  billingCycle === 'annual'
-                    ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <span>Annual Billing</span>
-                <span className="rounded bg-violet-100 px-1.5 py-0.5 text-[10px] font-bold text-violet-700">Save 20%</span>
-              </button>
-            </div>
-          </div>
+          <p className="text-sm text-slate-400">
+            All prices are monthly in Pakistani Rupees (Rs.). Free plan is forever.
+          </p>
         </div>
       </section>
 
@@ -61,49 +35,87 @@ export default function Pricing() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8 items-start">
             {PLANS.map((plan) => {
-              const price = getPlanPrice(plan, billingCycle);
+              const isCurrent = currentPlanId === plan.id;
+              const isPro = plan.popular;
+              const priceLabel = plan.priceMonthly === 0 ? 'forever' : '/ month';
+
               return (
                 <div
                   key={plan.id}
                   className={`rounded-2xl bg-white p-6 sm:p-8 shadow-soft flex flex-col h-full relative transition-all duration-300 hover:shadow-lift ${
-                    plan.popular ? 'border-2 border-violet-600 shadow-lift' : 'border border-app-border'
-                  }`}
+                    isPro
+                      ? 'border-2 border-violet-600 shadow-lift'
+                      : 'border border-slate-200'
+                  } ${isCurrent ? 'ring-2 ring-violet-500 bg-violet-50' : ''}`}
                 >
-                  {plan.popular && (
+                  {isPro && (
                     <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full gradient-brand px-3 py-1 text-[11px] sm:text-xs font-bold text-white uppercase tracking-wider">
                       Most Popular
                     </div>
                   )}
+                  {isCurrent && !isPro && (
+                    <div className="absolute -top-3.5 right-4 whitespace-nowrap rounded-full bg-emerald-100 px-3 py-1 text-[11px] sm:text-xs font-bold text-emerald-700 uppercase tracking-wider">
+                      Current Plan
+                    </div>
+                  )}
 
                   <div className="flex-1">
-                    <p className="text-sm font-bold uppercase tracking-wider text-slate-500 mb-2">{plan.name}</p>
+                    <p className="text-sm font-bold uppercase tracking-wider text-slate-500 mb-2">
+                      {plan.name}
+                    </p>
                     <div className="flex flex-wrap items-baseline gap-x-1 gap-y-0 mb-4">
-                      <span className="text-3xl sm:text-4xl font-extrabold text-slate-900">${price}</span>
+                      <span className="text-3xl sm:text-4xl font-extrabold text-slate-900">
+                        {formatPrice(plan.priceMonthly)}
+                      </span>
                       <span className="text-xs sm:text-sm text-slate-500">
-                        / {price === 0 ? 'forever' : billingCycle === 'annual' ? 'month, billed annually' : 'month'}
+                        / {priceLabel}
                       </span>
                     </div>
                     <p className="text-sm text-slate-600 mb-6">{plan.description}</p>
                     <ul className="space-y-3 text-sm text-slate-600 mb-8">
-                      {plan.features.map((feat, i) => (
-                        <li key={i} className="flex items-start gap-2">
-                          <CheckCircle2 size={16} className="text-violet-600 shrink-0 mt-0.5" />
-                          <span>{feat}</span>
-                        </li>
-                      ))}
-                    </ul>
+                  {plan.features.map((feat, i) => (
+                    <li key={i} className="flex items-start gap-2">
+                      <CheckCircle2 size={16} className="text-violet-600 shrink-0 mt-0.5" />
+                      <span>{feat}</span>
+                    </li>
+                  ))}
+                  </ul>
                   </div>
 
-                  <Link
-                    to="/signup"
-                    className={`w-full rounded-xl py-3 text-center text-sm font-semibold transition ${
-                      plan.popular
-                        ? 'gradient-brand text-white shadow-soft hover:opacity-95'
-                        : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                    }`}
-                  >
-                    {plan.cta}
-                  </Link>
+                  {(() => {
+                    if (isCurrent) {
+                      return (
+                        <button
+                          disabled
+                          className="w-full rounded-xl py-3 text-center text-sm font-semibold bg-slate-100 text-slate-400 cursor-not-allowed"
+                        >
+                          Active Plan
+                        </button>
+                      );
+                    }
+                    if (plan.isPaid) {
+                      return (
+                        <button
+                          onClick={() => window.dispatchEvent(new CustomEvent('open-pricing'))}
+                          className={`w-full rounded-xl py-3 text-center text-sm font-semibold transition ${
+                            isPro
+                              ? 'gradient-brand text-white shadow-soft hover:opacity-95'
+                              : 'bg-slate-900 text-white hover:bg-slate-800'
+                          }`}
+                        >
+                          Upgrade to {plan.name}
+                        </button>
+                      );
+                    }
+                    return (
+                      <Link
+                        to="/signup"
+                        className="w-full rounded-xl py-3 text-center text-sm font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition"
+                      >
+                        {plan.cta}
+                      </Link>
+                    );
+                  })()}
                 </div>
               );
             })}
@@ -112,7 +124,7 @@ export default function Pricing() {
       </section>
 
       {/* Comparison & FAQ notice */}
-      <section className="py-16 sm:py-20 bg-white text-center border-t border-app-border">
+      <section className="py-16 sm:py-20 bg-white text-center border-t border-slate-200">
         <div className="mx-auto max-w-3xl px-4 sm:px-6 space-y-6">
           <h3 className="text-2xl sm:text-3xl font-bold text-slate-900">Need a custom enterprise solution?</h3>
           <p className="text-slate-600">Contact our sales team for custom API limits, SSO, and dedicated infrastructure.</p>

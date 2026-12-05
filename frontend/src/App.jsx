@@ -18,6 +18,7 @@ import PrivacyPolicy from "./pages/public/PrivacyPolicy";
 import Terms from "./pages/public/Terms";
 
 import Dashboard from "./pages/Dashboard";
+import Subscription from "./pages/Subscription";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import Notifications from "./pages/Notifications";
@@ -86,6 +87,7 @@ function App() {
             }
           >
             <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/subscription" element={<Subscription />} />
             <Route path="/notifications" element={<Notifications />} />
             <Route path="/competitors" element={<Competitors />} />
             <Route path="/competitors/:id" element={<CompetitorDetail />} />

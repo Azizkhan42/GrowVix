@@ -105,7 +105,12 @@ export default function ContentGenerator() {
         await handleGenerateImage({ regenerate: false, contentData: data });
       }
     } catch (err) {
-      alert(err.response?.data?.message || 'Error generating content');
+      const backendMsg = err.response?.data?.message;
+      if (err.response?.data?.upgradeRequired) {
+        alert(`${backendMsg}\nCurrent plan: ${err.response?.data?.currentPlan}\nUpgrade your plan to continue.`);
+      } else {
+        alert(backendMsg || 'Error generating content');
+      }
     } finally {
       setLoading(false);
     }
@@ -154,10 +159,15 @@ export default function ContentGenerator() {
       }));
       fetchImageQuota();
     } catch (err) {
-      const msg = err.response?.data?.message || err.message || 'Image generation failed.';
-      setImageError(msg);
-      if (err.response?.data?.quotaExhausted) {
-        fetchImageQuota();
+      const backendMsg = err.response?.data?.message;
+      if (err.response?.data?.upgradeRequired) {
+        alert(`${backendMsg}\nCurrent plan: ${err.response?.data?.currentPlan}\nUpgrade your plan to continue.`);
+      } else {
+        const msg = err.response?.data?.message || err.message || 'Image generation failed.';
+        setImageError(msg);
+        if (err.response?.data?.quotaExhausted) {
+          fetchImageQuota();
+        }
       }
     } finally {
       setImageLoading(false);
