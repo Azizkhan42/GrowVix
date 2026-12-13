@@ -95,7 +95,7 @@ export async function checkLimit(userId, usageType) {
 
   if (limit === 0 && effectivePlanId === 'free') {
     const usage = await getCurrentUsage(userId);
-    const current = usage[usageType] ?? usage[`${usageType}Live`] ?? 0;
+    const current = usage[`${usageType}Live`] ?? usage[usageType] ?? 0;
     if (current >= 0) {
       const err = new Error(upgradeMessage(usageType, effectivePlan));
       err.statusCode = 403;
@@ -108,7 +108,7 @@ export async function checkLimit(userId, usageType) {
   }
 
   const usage = await getCurrentUsage(userId);
-  const current = usage[usageType] ?? usage[`${usageType}Live`] ?? 0;
+  const current = usage[`${usageType}Live`] ?? usage[usageType] ?? 0;
 
   if (current >= limit) {
     const err = new Error(upgradeMessage(usageType, effectivePlan));

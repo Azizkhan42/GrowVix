@@ -69,7 +69,7 @@ export const getOverview = async (req, res) => {
     const publishedScheduled = scheduledPosts.filter(s => s.status === 'published').length;
 
     res.json({
-      totalCompetitors: competitors.length + (fbData?.isRealData ? 1 : 0),
+      totalCompetitors: competitors.length,
       totalPostsAnalyzed,
       avgEngagementRate,
       totalLikes,
@@ -131,7 +131,7 @@ export const getDetailedAnalytics = async (req, res) => {
       weeklyGrowth,
       facebookPageData: fbData || null,
       summary: {
-        totalCompetitors: competitors.length + (fbData?.isRealData ? 1 : 0),
+        totalCompetitors: competitors.length,
         totalAnalyzedPosts: posts.length,
         totalGeneratedContent: contents.length,
         avgEngagementRate: posts.length > 0
