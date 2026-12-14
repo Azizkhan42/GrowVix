@@ -414,6 +414,12 @@ export default function ContentGenerator() {
                 )}
               </div>
 
+              {generatedContent.generationSource === 'template' && (
+                <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                  Gemini isn’t configured on the backend. This content uses a basic template, not Gemini AI.
+                </div>
+              )}
+
               {currentVariation && (
                 <div className="bg-slate-50 rounded-xl p-4 border border-app-border">
                   <p className="text-slate-700 text-sm whitespace-pre-wrap">{currentVariation.caption}</p>

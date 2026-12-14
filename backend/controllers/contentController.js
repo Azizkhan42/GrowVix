@@ -6,7 +6,17 @@ import { generateContentWithAI, generateContentIdeas, generateContentCalendar, i
 import { createNotification } from '../services/notificationService.js';
 import { checkLimit, incrementUsage } from '../middleware/subscriptionMiddleware.js';
 
-function generateSmartContent(topic, platform, tone, audience, objective) {
+export function extractContentSubject(request) {
+  return request
+    .trim()
+    .replace(/^(?:please\s+)?(?:can you\s+)?(?:provide|write|create|make|give)\s+(?:me\s+)?(?:(?:some|a)\s+)?(?:social media\s+)?(?:content|post|caption|copy)\s+(?:about|on|for)\s+/i, '')
+    .replace(/\s+for\s+(?:my\s+)?(?:facebook|instagram|linkedin|tiktok)\s+audience\b.*$/i, '')
+    .replace(/\s+in a way that\b.*$/i, '')
+    .replace(/[.!?]+$/, '')
+    .trim();
+}
+
+export function generateSmartContent(topic, platform, tone, audience, objective) {
   const toneStyles = {
     Professional: {
       openers: [
@@ -81,20 +91,25 @@ function generateSmartContent(topic, platform, tone, audience, objective) {
   const opener = style.openers[Math.floor(Math.random() * style.openers.length)];
   const closer = style.closers[Math.floor(Math.random() * style.closers.length)];
   const audienceText = audience
-    ? `Whether you're a ${audience} or just curious about ${topic}, this is something you can't afford to ignore.`
-    : `This is something every professional should be paying attention to right now.`;
+    ? `If you're a ${audience}, here's a practical way to think about ${topic}.`
+    : `Here's a practical idea about ${topic}.`;
 
+  const isMicrophoneTopic = /^(?:a\s+)?(?:mic|microphone)s?$/i.test(topic.trim());
   let body = '';
-  if (platform === 'linkedin') {
-    body = `${opener}.\n\n${audienceText}\n\nHere's the reality:\n\n-> ${topic} is evolving faster than most people realize\n-> Early adopters are already seeing massive results\n-> The gap between those who embrace it and those who don't is widening\n\nThe question isn't whether ${topic} matters — it's whether you're ready to act on it.\n\n${closer}`;
+  if (isMicrophoneTopic) {
+    body = `Clear audio can make a big difference in a video—even when the picture looks great.\n\nChoose a microphone for the way you record: a clip-on mic can be useful when you're moving, while a desk or USB mic suits a fixed setup. Before posting, record a short test and listen for background noise and clear voice pickup.\n\nWhat do you use to record your videos: your phone's built-in mic or an external one?`;
+  } else if (platform === 'linkedin') {
+    body = `${opener}.\n\n${audienceText}\n\nStart by asking what you need ${topic} to do. Compare the options against your actual use case, budget, and setup—not just the most popular choice. Try one small step, note what works, and adjust from there.\n\nWhat matters most to you when considering ${topic}?`;
   } else if (platform === 'instagram') {
-    body = `${opener}\n\n${audienceText}\n\nHere's what I've learned so far:\n\n1. ${topic} is changing the game\n2. The opportunities are massive\n3. Now is the time to start\n\n${closer}`;
+    body = `${opener}\n\n${audienceText}\n\nStart with the basics: what do you need it for, what options fit your setup, and what can you test before deciding? The best choice is the one that works for your real situation.\n\n${closer}`;
   } else {
-    body = `${opener}.\n\n${audienceText}\n\nI've been exploring ${topic} lately and I'm genuinely impressed by how much potential it has. The more I learn, the more excited I get about what's possible.\n\n${closer}`;
+    body = `${opener}.\n\n${audienceText}\n\nBefore choosing or trying something related to ${topic}, think about your needs, compare a couple of options, and test what works for your situation.\n\nWhat's your experience with ${topic}? Share it in the comments.`;
   }
 
   const topicWords = topic.toLowerCase().split(/\s+/).filter(w => w.length > 2);
-  const baseHashtags = topicWords.slice(0, 3).map(w => `#${w.replace(/[^a-zA-Z0-9]/g, '')}`);
+  const baseHashtags = isMicrophoneTopic
+    ? ['#AudioTips', '#VideoTips', '#Microphone']
+    : topicWords.slice(0, 3).map(w => `#${w.replace(/[^a-zA-Z0-9]/g, '')}`);
   const toneHashtags = {
     Professional: ['#leadership', '#growth', '#strategy', '#innovation', '#business'],
     Casual: ['#vibes', '#trending', '#fyp', '#real', '#lifestyle'],
@@ -105,12 +120,30 @@ function generateSmartContent(topic, platform, tone, audience, objective) {
   const extraTags = (toneHashtags[tone] || toneHashtags.Professional).slice(0, pf.hashtagCount - baseHashtags.length);
   const hashtags = [...new Set([...baseHashtags, ...extraTags])].slice(0, pf.hashtagCount);
 
+  const variations = isMicrophoneTopic
+    ? [
+        { label: 'Practical Tip', caption: body, hashtags, style: 'Educational' },
+        {
+          label: 'Recording Advice',
+          caption: `A quick audio tip for your next video: match the microphone to where you'll record. A clip-on mic is convenient when you move around; a desk or USB mic works well for a stationary setup.\n\nRecord a short test first so you can check voice clarity and background noise. What setup do you use?`,
+          hashtags,
+          style: 'Practical'
+        },
+        {
+          label: 'Quick Checklist',
+          caption: `Before you record, check your mic:\n\n1. Place it close enough to pick up your voice clearly.\n2. Reduce nearby background noise.\n3. Record a short test and listen back.\n\nA quick check can help your audience hear what you're saying. Which mic do you recommend?`,
+          hashtags,
+          style: 'Checklist'
+        }
+      ]
+    : [
+        { label: 'Professional', caption: body, hashtags, style: 'Professional' },
+        { label: 'Storytelling', caption: `${topic} can look different depending on how you use it. Start with your own needs, try one practical approach, and learn from the result.\n\n${closer}`, hashtags, style: 'Storytelling' },
+        { label: 'Educational', caption: `A simple way to think about ${topic}:\n\n1. Be clear about what you need.\n2. Compare options that fit your situation.\n3. Test one approach and learn from it.\n\n${closer}`, hashtags, style: 'Educational' }
+      ];
+
   return {
-    variations: [
-      { label: 'Professional', caption: body, hashtags, style: 'Professional' },
-      { label: 'Storytelling', caption: body.replace(opener, `${topic} changed the way I think about everything.`), hashtags, style: 'Storytelling' },
-      { label: 'Educational', caption: `Quick guide on ${topic}:\n\n1. Understand the basics\n2. Apply what you learn\n3. Measure your results\n\n${closer}`, hashtags, style: 'Educational' }
-    ],
+    variations,
     engagementScore: {
       overall: 65 + Math.floor(Math.random() * 15),
       hook: 60 + Math.floor(Math.random() * 25),
@@ -157,10 +190,15 @@ function buildImagePrompt(aiImagePrompt, topic, platform) {
 }
 export const generateContent = async (req, res) => {
   try {
-    const { topic, audience, tone, platform, includeImage, objective } = req.body;
+    const { topic: requestedTopic, audience, tone, platform, includeImage, objective } = req.body;
 
-    if (!topic || !platform) {
+    if (typeof requestedTopic !== 'string' || !requestedTopic.trim() || typeof platform !== 'string' || !platform) {
       return res.status(400).json({ message: 'Please provide topic and platform' });
+    }
+
+    const topic = extractContentSubject(requestedTopic);
+    if (!topic) {
+      return res.status(400).json({ message: 'Please provide a clear topic or subject' });
     }
 
     // Enforce AI content generation limit
@@ -207,9 +245,11 @@ export const generateContent = async (req, res) => {
       console.error('[Content] Business profile error:', err.message);
     }
 
-    if (isGeminiConfigured()) {
+    const geminiConfigured = isGeminiConfigured();
+    if (geminiConfigured) {
+      let aiResult = null;
       try {
-        const aiResult = await generateContentWithAI({
+        aiResult = await generateContentWithAI({
           topic,
           platform,
           tone: tone || 'Professional',
@@ -219,12 +259,19 @@ export const generateContent = async (req, res) => {
           businessProfile
         });
 
-        if (aiResult && aiResult.variations) {
-          generatedResult = aiResult;
-        }
       } catch (err) {
         console.error('[Content] AI generation error:', err.message);
       }
+
+      const variations = Array.isArray(aiResult?.variations)
+        ? aiResult.variations.filter(variation => typeof variation?.caption === 'string' && variation.caption.trim())
+        : [];
+      if (variations.length === 0) {
+        return res.status(502).json({
+          message: 'Gemini could not generate valid content. Check the backend Gemini configuration and try again.'
+        });
+      }
+      generatedResult = { ...aiResult, variations };
     }
 
     if (!generatedResult) {
@@ -272,7 +319,10 @@ export const generateContent = async (req, res) => {
       metadata: { contentId: newContent._id.toString(), platform, topic }
     });
 
-    res.status(201).json(newContent);
+    res.status(201).json({
+      ...newContent.toObject(),
+      generationSource: geminiConfigured ? 'gemini' : 'template'
+    });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
