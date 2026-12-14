@@ -266,16 +266,21 @@ export const generateContent = async (req, res) => {
       const variations = Array.isArray(aiResult?.variations)
         ? aiResult.variations.filter(variation => typeof variation?.caption === 'string' && variation.caption.trim())
         : [];
-      if (variations.length === 0) {
-        return res.status(502).json({
-          message: 'Gemini could not generate valid content. Check the backend Gemini configuration and try again.'
-        });
+      if (variations.length > 0) {
+        generatedResult = { ...aiResult, variations };
+      } else {
+        console.warn('[Content] Gemini returned no valid variations. Falling back to template generator.');
       }
-      generatedResult = { ...aiResult, variations };
     }
 
     if (!generatedResult) {
       generatedResult = generateSmartContent(topic, platform, tone || 'Professional', audience, objective);
+    }
+
+    if (!generatedResult || !Array.isArray(generatedResult.variations) || generatedResult.variations.length === 0) {
+      return res.status(502).json({
+        message: 'Gemini could not generate valid content. Check the backend Gemini configuration and try again.'
+      });
     }
 
     generatedResult.variations = (generatedResult.variations || []).map(variation => ({
