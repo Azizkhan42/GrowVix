@@ -6,6 +6,20 @@ export function isGeminiConfigured() {
   const apiKey = process.env.GEMINI_API_KEY;
   return Boolean(apiKey && apiKey !== 'your_gemini_api_key_here');
 }
+
+export function buildGeminiGenerationConfig(model, options = {}) {
+  const generationConfig = {
+    maxOutputTokens: options.max_tokens ?? 4000
+  };
+  const modelGeneration = Number(/^gemini-(\d+)/i.exec(model)?.[1] || 0);
+
+  if (modelGeneration < 3) {
+    generationConfig.temperature = options.temperature ?? 0.7;
+  }
+
+  return generationConfig;
+}
+
 function parseJsonResponse(text) {
   if (typeof text !== 'string' || !text.trim()) return null;
 
@@ -50,11 +64,7 @@ export async function callGemini(messages, options = {}) {
     }));
   const request = {
     contents,
-    generationConfig: {
-      temperature: options.temperature ?? 0.7,
-      maxOutputTokens: options.max_tokens ?? 4000,
-      thinkingConfig: { thinkingBudget: 0 }
-    }
+    generationConfig: buildGeminiGenerationConfig(model, options)
   };
 
   if (systemInstruction) {
