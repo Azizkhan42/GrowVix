@@ -55,7 +55,7 @@ export default function PricingModal({ isOpen, onClose }) {
 
     return (
       <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-md z-[100] flex items-center justify-center p-4 overflow-y-auto min-h-[100dvh]">
-        <div className="bg-white border border-app-border rounded-3xl w-full max-w-[600px] max-w-full overflow-hidden shadow-2xl animate-rise my-4 sm:my-8">
+        <div className="bg-white border border-app-border rounded-3xl w-full max-w-[1024px] overflow-hidden shadow-2xl animate-rise my-4 sm:my-8">
         <div className="px-5 py-4 sm:px-6 sm:py-5 border-b border-app-border flex justify-between items-center gap-3 bg-slate-50">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="w-9 h-9 shrink-0 rounded-xl gradient-brand flex items-center justify-center text-white">
@@ -89,7 +89,7 @@ export default function PricingModal({ isOpen, onClose }) {
             </div>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6 lg:gap-8">
             {PLANS.map((plan) => {
               const isCurrent = currentPlanId === plan.id;
               const isPro = plan.popular;
@@ -97,9 +97,9 @@ export default function PricingModal({ isOpen, onClose }) {
               const disabled = isCurrent || loadingPlan !== null || hasPendingRequest;
 
               return (
-                <div
-                  key={plan.id}
-                  className={`rounded-2xl p-6 flex flex-col justify-between transition-all relative ${
+                  <div
+                    key={plan.id}
+                    className={`min-w-0 rounded-2xl p-6 flex flex-col justify-between transition-all relative ${
                     isPro
                       ? 'border-2 border-violet-500 shadow-xl bg-gradient-to-b from-violet-50/50 to-white ring-4 ring-violet-500/10'
                       : isCurrent
@@ -137,9 +137,9 @@ export default function PricingModal({ isOpen, onClose }) {
 
                     <div className="space-y-2.5 mb-6">
                       {plan.features.map((feat, idx) => (
-                        <div key={idx} className="flex items-start gap-2 text-xs text-slate-700">
+                        <div key={idx} className="flex items-start gap-2 text-xs text-slate-700 min-w-0">
                           <Check size={16} className="text-emerald-500 shrink-0 mt-0.5" />
-                          <span>{feat}</span>
+                          <span className="min-w-0">{feat}</span>
                         </div>
                       ))}
                     </div>
