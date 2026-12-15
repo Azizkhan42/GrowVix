@@ -32,6 +32,24 @@ import Recommendations from "./pages/Recommendations";
 import ContentCalendar from "./pages/ContentCalendar";
 import CompetitorDetail from "./pages/CompetitorDetail";
 
+import AdminLayout from "./admin/layouts/AdminLayout";
+import AdminProtectedRoute from "./admin/components/AdminProtectedRoute";
+import AdminDashboard from "./admin/pages/Dashboard";
+import AdminUsers from "./admin/pages/Users";
+import AdminRoles from "./admin/pages/Roles";
+import AdminSubscriptions from "./admin/pages/Subscriptions";
+import AdminPlans from "./admin/pages/Plans";
+import AdminAIUsage from "./admin/pages/AIUsage";
+import AdminBusinesses from "./admin/pages/Businesses";
+import AdminCompetitors from "./admin/pages/Competitors";
+import AdminContent from "./admin/pages/Content";
+import AdminSocialAccounts from "./admin/pages/SocialAccounts";
+import AdminNotifications from "./admin/pages/Notifications";
+import AdminSupport from "./admin/pages/Support";
+import AdminAnalytics from "./admin/pages/Analytics";
+import AdminSettings from "./admin/pages/Settings";
+import AdminAuditLogs from "./admin/pages/AuditLogs";
+
 const ProtectedRoute = ({ children }) => {
   const { user } = useAuth();
   if (!user) return <Navigate to="/login" replace />;
@@ -108,6 +126,32 @@ function App() {
             <Route path="/dashboard/scheduler" element={<Navigate to="/scheduler" replace />} />
             <Route path="/dashboard/recommendations" element={<Navigate to="/recommendations" replace />} />
             <Route path="/dashboard/settings" element={<Navigate to="/settings" replace />} />
+          </Route>
+
+          {/* Admin Panel Routes */}
+          <Route
+            element={
+              <AdminProtectedRoute>
+                <AdminLayout />
+              </AdminProtectedRoute>
+            }
+          >
+            <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
+            <Route path="/admin/dashboard" element={<AdminDashboard />} />
+            <Route path="/admin/users" element={<AdminUsers />} />
+            <Route path="/admin/roles" element={<AdminRoles />} />
+            <Route path="/admin/subscriptions" element={<AdminSubscriptions />} />
+            <Route path="/admin/plans" element={<AdminPlans />} />
+            <Route path="/admin/ai-usage" element={<AdminAIUsage />} />
+            <Route path="/admin/businesses" element={<AdminBusinesses />} />
+            <Route path="/admin/competitors" element={<AdminCompetitors />} />
+            <Route path="/admin/content" element={<AdminContent />} />
+            <Route path="/admin/social-accounts" element={<AdminSocialAccounts />} />
+            <Route path="/admin/notifications" element={<AdminNotifications />} />
+            <Route path="/admin/support" element={<AdminSupport />} />
+            <Route path="/admin/analytics" element={<AdminAnalytics />} />
+            <Route path="/admin/settings" element={<AdminSettings />} />
+            <Route path="/admin/audit-logs" element={<AdminAuditLogs />} />
           </Route>
 
           {/* Catch-all redirect */}

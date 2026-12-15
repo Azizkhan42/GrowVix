@@ -16,6 +16,7 @@ import intelligenceRoutes from './routes/intelligenceRoutes.js';
 import imageRoutes from './routes/imageRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 import subscriptionRoutes from './routes/subscriptionRoutes.js';
+import adminRoutes from './routes/adminRoutes.js';
 
 import { startWorker } from './worker.js';
 import { seedSubscriptionPlans } from './config/planSeeder.js';
@@ -104,6 +105,7 @@ app.use('/api/intelligence', intelligenceRoutes);
 app.use('/api/images', imageRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/subscription', subscriptionRoutes);
+app.use('/api/admin', adminRoutes);
 
 // ==========================================
 // 3b. ROUTE REGISTRATION DIAGNOSTICS
@@ -122,6 +124,7 @@ console.log('   - /api/images (image generation, quota, styles)');
 console.log('   - /api/images/serve (static image files)');
 console.log('   - /api/notifications (notification management)');
 console.log('   - /api/subscription (subscription plans, usage & management)');
+console.log('   - /api/admin (admin panel - dashboard, users, plans, subscriptions, AI usage, business, content, competitors, social, notifications, support, analytics, settings, audit logs)');
 
 // ==========================================
 // 4. HOME ROUTE

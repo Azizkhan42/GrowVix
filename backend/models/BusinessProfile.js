@@ -19,7 +19,8 @@ const businessProfileSchema = new mongoose.Schema({
   }],
   goals: [{ type: String }],
   createdAt: { type: Date, default: Date.now },
-  updatedAt: { type: Date, default: Date.now }
+  updatedAt: { type: Date, default: Date.now },
+  isActive: { type: Boolean, default: true },
 });
 
 export default mongoose.model('BusinessProfile', businessProfileSchema);

@@ -27,6 +27,7 @@ const notificationSchema = new mongoose.Schema(
       required: true,
     },
     isRead: { type: Boolean, default: false, index: true },
+    isActive: { type: Boolean, default: true },
     link: { type: String, default: '' },
     metadata: { type: mongoose.Mixed, default: {} },
   },
