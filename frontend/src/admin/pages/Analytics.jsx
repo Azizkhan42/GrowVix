@@ -7,7 +7,7 @@ import {
   Search,
   Filter,
   Download,
-} from 'lucide.react';
+} from 'lucide-react';
 import adminApi from '../services/api';
 import { Toast } from '../components/Toast';
 
@@ -18,7 +18,7 @@ const ACCENTS = {
   orange: { chip: 'bg-orange-50 text-orange-600', bar: 'bg-orange-500' },
 };
 
-function StatCard({ label, value, icon: Icon, accent = 'violet', hint }) {
+function StatCard({ label, value, accent = 'violet', hint }) {
   const tone = ACCENTS[accent] || ACCENTS.violet;
   return (
     <article className="rounded-2xl border border-slate-200 bg-white p-5">
@@ -104,6 +104,7 @@ export default function AdminAnalytics() {
       </div>
 
       {data && (
+        <>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard label="Total Users" value={data.stats.totalUsers} icon={Users} accent="blue" hint="Registered users" />
           <StatCard label="New Users" value={data.stats.newUsers} icon={TrendingUp} accent="green" hint={`New in last ${range}`} />
@@ -176,6 +177,7 @@ export default function AdminAnalytics() {
             </div>
           </div>
         </div>
+        </>
       )}
 
       {toast && <Toast type={toast.type} message={toast.message} onClose={() => setToast(null)} />}

@@ -9,7 +9,7 @@ import {
   CheckCircle2,
   Mail,
   Send,
-} from 'lucide.react';
+} from 'lucide-react';
 import adminApi from '../services/api';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Toast } from '../components/Toast';
@@ -29,6 +29,7 @@ export default function AdminContent() {
   const [filters, setFilters] = useState({ status: '', platform: '', search: '' });
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState(null);
+  const [confirmDialog, setConfirmDialog] = useState(null);
 
   useEffect(() => {
     loadData();
@@ -55,30 +56,10 @@ export default function AdminContent() {
     }
   };
 
-  const handleDelete = async (id) => {
-    setConfirmDialog({
-      open: true,
-      title: 'Delete Content',
-      message: 'Are you sure you want to delete this content record? This cannot be undone.',
-      onConfirm: async () => {
-        try {
-          await adminApi.delete(`/admin/content/${id}`);
-          setToast({ type: 'success', message: 'Content deleted' });
-          loadData();
-        } catch (err) {
-          setToast({ type: 'error', message: err.response?.data?.message || 'Failed to delete content' });
-        } finally {
-          setConfirmDialog(null);
-        }
-      },
-      destructive: true,
-    });
-  };
-
   const statusBadge = (status) => (
     <span className={`px-2 py-0.5 rounded-full text-xs font-semibold capitalize ${STATUS_COLORS[status] || 'bg-slate-50 text-slate-600'}`}>
       {status}
-    </>
+    </span>
   );
 
   return (

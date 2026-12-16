@@ -7,7 +7,7 @@ import {
   User,
   CheckCircle2,
   AlertTriangle,
-} from 'lucide.react';
+} from 'lucide-react';
 import adminApi from '../services/api';
 import { Toast } from '../components/Toast';
 
@@ -78,7 +78,7 @@ export default function AdminAuditLogs() {
       success ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'
     }`}>
       {success ? 'Success' : 'Failed'}
-    </>
+    </span>
   );
 
   return (

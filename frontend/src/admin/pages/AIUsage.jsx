@@ -27,7 +27,7 @@ export default function AdminAIUsage() {
   const loadData = async () => {
     try {
       setLoading(true);
-      const [usageRes, statsRes] = await Promise.all([
+      const [usageRes] = await Promise.all([
         adminApi.get('/admin/ai-usage', {
           params: { page: pagination.page, limit: pagination.limit, ...filters },
         }),

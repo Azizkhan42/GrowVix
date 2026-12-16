@@ -71,16 +71,6 @@ export default function AdminSubscriptions() {
     });
   };
 
-  const handleUpdate = async (sub, field, value) => {
-    try {
-      await adminApi.patch(`/admin/subscriptions/${sub._id}`, { [field]: value });
-      setToast({ type: 'success', message: 'Subscription updated' });
-      loadData();
-    } catch (err) {
-      setToast({ type: 'error', message: err.response?.data?.message || 'Failed to update subscription' });
-    }
-  };
-
   const statusBadge = (status) => {
     return (
       <span className={`px-2 py-0.5 rounded-full text-xs font-semibold capitalize ${STATUS_COLORS[status] || 'bg-slate-50 text-slate-600'}`}>

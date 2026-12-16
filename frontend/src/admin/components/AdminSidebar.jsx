@@ -18,7 +18,7 @@ import {
   Layers,
   TrendingUp,
 } from 'lucide-react';
-import Logo from '../components/Logo';
+import Logo from '../../components/Logo';
 
 const NAV_ITEMS = [
   { name: 'Dashboard', path: '/admin/dashboard', icon: LayoutDashboard },

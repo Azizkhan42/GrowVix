@@ -87,7 +87,7 @@ export default function AdminBusinesses() {
   const statusBadge = (isActive) => (
     <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${isActive === false ? 'bg-rose-50 text-rose-600' : 'bg-emerald-50 text-emerald-600'}`}>
       {isActive === false ? 'Suspended' : 'Active'}
-    </>
+    </span>
   );
 
   return (

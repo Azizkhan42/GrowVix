@@ -8,7 +8,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Mail,
-} from 'lucide.react';
+} from 'lucide-react';
 import adminApi from '../services/api';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Toast } from '../components/Toast';
@@ -22,6 +22,7 @@ const PLATFORM_ICONS = {
 export default function AdminSocialAccounts() {
   const [accounts, setAccounts] = useState([]);
   const [stats, setStats] = useState(null);
+  const [filters, setFilters] = useState({ platform: '', isConnected: '' });
   const [loading, setLoading] = useState(true);
   const [confirmDialog, setConfirmDialog] = useState(null);
   const [toast, setToast] = useState(null);

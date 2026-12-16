@@ -1,8 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
-import { LogOut, Menu, Search, User, Crown } from 'lucide.react';
+import { LogOut, Menu, Search, User, Crown } from 'lucide-react';
 import { useNavigate, Link } from 'react-router-dom';
 
-export default function AdminHeader({ currentPath }) {
+export default function AdminHeader() {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
   const navigate = useNavigate();

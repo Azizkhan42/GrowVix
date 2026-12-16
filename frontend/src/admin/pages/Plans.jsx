@@ -62,15 +62,6 @@ export default function AdminPlans() {
     }
   };
 
-  const getFieldValue = (plan, field) => {
-    if (field === 'priceMonthly') return plan.priceMonthly;
-    if (field.startsWith('limits.')) {
-      const key = field.split('.')[1];
-      return plan.limits?.[key] ?? 0;
-    }
-    return plan[field] ?? '';
-  };
-
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">

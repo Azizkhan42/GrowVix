@@ -7,7 +7,7 @@ import {
   Plus,
   Save,
   Search,
-} from 'lucide.react';
+} from 'lucide-react';
 import adminApi from '../services/api';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Toast } from '../components/Toast';
