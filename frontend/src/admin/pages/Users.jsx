@@ -5,6 +5,7 @@ import {
   UserPlus,
   UserX,
   UserCheck,
+  Shield,
   RefreshCw,
   MoreHorizontal,
   Mail,
