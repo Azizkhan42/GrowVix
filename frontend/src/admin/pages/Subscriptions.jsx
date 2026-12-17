@@ -36,15 +36,26 @@ export default function AdminSubscriptions() {
   const loadData = async () => {
     try {
       setLoading(true);
-      const [subsRes, statsRes] = await Promise.all([
-        adminApi.get('/admin/subscriptions', {
+      let subsRes, statsRes;
+      try {
+        subsRes = await adminApi.get('/admin/subscriptions', {
           params: { page: pagination.page, limit: pagination.limit, ...filters },
-        }),
-        adminApi.get('/admin/subscriptions/stats'),
-      ]);
-      setSubscriptions(subsRes.data.subscriptions);
-      setPagination((prev) => ({ ...prev, total: subsRes.data.pagination.total, pages: subsRes.data.pagination.pages }));
-      setStats(statsRes.data);
+        });
+      } catch (err) {
+        setToast({ type: 'error', message: err.response?.data?.message || 'Failed to load subscriptions' });
+      }
+      try {
+        statsRes = await adminApi.get('/admin/subscriptions/stats');
+      } catch (err) {
+        console.warn('Failed to load subscription stats:', err.message);
+      }
+      if (subsRes) {
+        setSubscriptions(subsRes.data.subscriptions);
+        setPagination((prev) => ({ ...prev, total: subsRes.data.pagination.total, pages: subsRes.data.pagination.pages }));
+      }
+      if (statsRes) {
+        setStats(statsRes.data);
+      }
     } catch (err) {
       setToast({ type: 'error', message: err.response?.data?.message || 'Failed to load subscriptions' });
     } finally {

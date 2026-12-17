@@ -42,6 +42,7 @@ export default function AdminUsers() {
       setPagination((prev) => ({ ...prev, total: data.pagination.total, pages: data.pagination.pages }));
     } catch (err) {
       setToast({ type: 'error', message: err.response?.data?.message || 'Failed to load users' });
+      setUsers([]);
     } finally {
       setLoading(false);
     }

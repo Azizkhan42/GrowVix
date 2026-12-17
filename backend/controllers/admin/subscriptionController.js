@@ -198,28 +198,47 @@ export const updatePlan = async (req, res) => {
 
 export const getSubscriptionStats = async (req, res) => {
   try {
+    const safeCount = async (filter = {}) => {
+      try {
+        return await UserSubscription.countDocuments(filter);
+      } catch (e) {
+        return 0;
+      }
+    };
+
     const [
       totalSubscriptions,
       activeSubscriptions,
       pendingSubscriptions,
       cancelledSubscriptions,
       pastDueSubscriptions,
-      revenueByPlan,
-      planDistribution,
     ] = await Promise.all([
-      UserSubscription.countDocuments({}),
-      UserSubscription.countDocuments({ status: 'active' }),
-      UserSubscription.countDocuments({ status: 'pending' }),
-      UserSubscription.countDocuments({ status: 'cancelled' }),
-      UserSubscription.countDocuments({ status: 'past_due' }),
-      UserSubscription.aggregate([
+      safeCount({}),
+      safeCount({ status: 'active' }),
+      safeCount({ status: 'pending' }),
+      safeCount({ status: 'cancelled' }),
+      safeCount({ status: 'past_due' }),
+    ]);
+
+    let revenueByPlan = [];
+    let planDistribution = [];
+
+    try {
+      revenueByPlan = await UserSubscription.aggregate([
         { $match: { status: 'active', isPaid: true } },
         { $group: { _id: '$planId', total: { $sum: '$monthlyAmount' }, count: { $sum: 1 } } },
-      ]),
-      User.aggregate([
+      ]);
+    } catch (e) {
+      console.error('[Subscription Stats] revenueByPlan aggregate failed:', e.message);
+    }
+
+    try {
+      planDistribution = await User.aggregate([
         { $group: { _id: '$plan', count: { $sum: 1 } } },
-      ]),
-    ]);
+      ]);
+    } catch (e) {
+      console.error('[Subscription Stats] planDistribution aggregate failed:', e.message);
+    }
 
     res.json({
       totalSubscriptions,
