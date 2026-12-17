@@ -22,8 +22,8 @@ export default function Login() {
     setLoading(true);
 
     try {
-      await login(email, password);
-      navigate("/dashboard");
+      const data = await login(email, password);
+      navigate(data.role === "admin" ? "/admin/dashboard" : "/dashboard");
     } catch (err) {
       if (typeof err === "string") {
         setError(err);
