@@ -18,8 +18,9 @@ const ACCENTS = {
   orange: { chip: 'bg-orange-50 text-orange-600', bar: 'bg-orange-500' },
 };
 
-function StatCard({ label, value, accent = 'violet', hint }) {
+function StatCard({ label, value, icon, accent = 'violet', hint }) {
   const tone = ACCENTS[accent] || ACCENTS.violet;
+  const Icon = icon;
   return (
     <article className="rounded-2xl border border-slate-200 bg-white p-5">
       <div className="flex items-start justify-between gap-3">
