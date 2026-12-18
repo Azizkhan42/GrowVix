@@ -58,8 +58,8 @@ const ProtectedRoute = ({ children }) => {
 
 const GuestRoute = ({ children }) => {
   const { user } = useAuth();
-  if (user) return <Navigate to="/dashboard" replace />;
-  return children;
+  if (!user) return children;
+  return <Navigate to={user.role === "admin" ? "/admin/dashboard" : "/dashboard"} replace />;
 };
 
 function App() {
