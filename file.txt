@@ -1,0 +1,1 @@
+when i login with admin@growvix.com and password it redirect me first to https://web-growvix.vercel.app/dashboard and then i enter admin in the url and then showed me admin panel. i want that for user user panel opens directly and for admin as there is only one admin in whole site as i created in mongodb so the admin directly redirect to admin panel ok fix it please
