@@ -9,7 +9,7 @@ import { checkLimit, incrementUsage } from '../middleware/subscriptionMiddleware
 export function extractContentSubject(request) {
   return request
     .trim()
-    .replace(/^(?:please\s+)?(?:can you\s+)?(?:provide|write|create|make|give)\s+(?:me\s+)?(?:(?:some|a)\s+)?(?:social media\s+)?(?:content|post|caption|copy)\s+(?:about|on|for)\s+/i, '')
+    .replace(/^(?:please\s+)?(?:can you\s+)?(?:provide|write|create|make|give)\s+(?:me\s+)?(?:(?:some|a)\s+)?(?:social media\s+)?(?:content|post|caption|copy)\s+(?:about|on|for|related to|regarding|concerning|with|to)\s*/i, '')
     .replace(/\s+for\s+(?:my\s+)?(?:facebook|instagram|linkedin|tiktok)\s+audience\b.*$/i, '')
     .replace(/\s+in a way that\b.*$/i, '')
     .replace(/[.!?]+$/, '')
@@ -122,24 +122,20 @@ export function generateSmartContent(topic, platform, tone, audience, objective)
 
   const variations = isMicrophoneTopic
     ? [
-        { label: 'Practical Tip', caption: body, hashtags, style: 'Educational' },
+        { caption: body, hashtags },
         {
-          label: 'Recording Advice',
           caption: `A quick audio tip for your next video: match the microphone to where you'll record. A clip-on mic is convenient when you move around; a desk or USB mic works well for a stationary setup.\n\nRecord a short test first so you can check voice clarity and background noise. What setup do you use?`,
           hashtags,
-          style: 'Practical'
         },
         {
-          label: 'Quick Checklist',
           caption: `Before you record, check your mic:\n\n1. Place it close enough to pick up your voice clearly.\n2. Reduce nearby background noise.\n3. Record a short test and listen back.\n\nA quick check can help your audience hear what you're saying. Which mic do you recommend?`,
           hashtags,
-          style: 'Checklist'
         }
       ]
     : [
-        { label: 'Professional', caption: body, hashtags, style: 'Professional' },
-        { label: 'Storytelling', caption: `${topic} can look different depending on how you use it. Start with your own needs, try one practical approach, and learn from the result.\n\n${closer}`, hashtags, style: 'Storytelling' },
-        { label: 'Educational', caption: `A simple way to think about ${topic}:\n\n1. Be clear about what you need.\n2. Compare options that fit your situation.\n3. Test one approach and learn from it.\n\n${closer}`, hashtags, style: 'Educational' }
+        { caption: body, hashtags },
+        { caption: `${topic} can look different depending on how you use it. Start with your own needs, try one practical approach, and learn from the result.\n\n${closer}`, hashtags },
+        { caption: `A simple way to think about ${topic}:\n\n1. Be clear about what you need.\n2. Compare options that fit your situation.\n3. Test one approach and learn from it.\n\n${closer}`, hashtags }
       ];
 
   return {
