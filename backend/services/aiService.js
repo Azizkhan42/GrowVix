@@ -2,6 +2,15 @@ import axios from 'axios';
 
 const GEMINI_API_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 
+export class GeminiError extends Error {
+  constructor(message, statusCode, retryable = false) {
+    super(message);
+    this.name = 'GeminiError';
+    this.statusCode = statusCode;
+    this.retryable = retryable;
+  }
+}
+
 export function isGeminiConfigured() {
   const apiKey = process.env.GEMINI_API_KEY;
   return Boolean(apiKey && apiKey !== 'your_gemini_api_key_here');
@@ -9,7 +18,7 @@ export function isGeminiConfigured() {
 
 export function buildGeminiGenerationConfig(model, options = {}) {
   const generationConfig = {
-    maxOutputTokens: options.max_tokens ?? 4000
+    maxOutputTokens: options.max_tokens ?? 4000,
   };
   const modelGeneration = Number(/^gemini-(\d+)/i.exec(model)?.[1] || 0);
 
@@ -44,27 +53,43 @@ function parseJsonResponse(text) {
       return JSON.parse(candidate);
     } catch {}
   }
+
+  let repaired = withoutFence;
+  repaired = repaired.replace(/([{,]\s*)(\w+)(\s*:)/g, '$1"$2"$3');
+  repaired = repaired.replace(/: ([^",{}[\]\s][^",{}\]\n]*)/g, ': "$1"');
+  try {
+    return JSON.parse(repaired);
+  } catch {}
+
   return null;
 }
 
 export async function callGemini(messages, options = {}) {
-  if (!isGeminiConfigured()) return null;
+  const {
+    signal,
+    retries = 2,
+    timeout = options.timeout || 60000,
+  } = options;
+
+  if (!isGeminiConfigured()) {
+    throw new GeminiError('Gemini API key is not configured on the backend.', 401, false);
+  }
 
   const configuredModel = options.model || process.env.GEMINI_MODEL || 'gemini-3.6-flash';
   const model = configuredModel === 'gemini-2.5-flash' ? 'gemini-3.6-flash' : configuredModel;
   const systemInstruction = messages
-    .filter(message => message.role === 'system')
-    .map(message => message.content)
+    .filter((message) => message.role === 'system')
+    .map((message) => message.content)
     .join('\n');
   const contents = messages
-    .filter(message => message.role !== 'system')
-    .map(message => ({
+    .filter((message) => message.role !== 'system')
+    .map((message) => ({
       role: message.role === 'assistant' ? 'model' : 'user',
-      parts: [{ text: message.content }]
+      parts: [{ text: message.content }],
     }));
   const request = {
     contents,
-    generationConfig: buildGeminiGenerationConfig(model, options)
+    generationConfig: buildGeminiGenerationConfig(model, options),
   };
 
   if (systemInstruction) {
@@ -75,38 +100,77 @@ export async function callGemini(messages, options = {}) {
   const requestOptions = {
     params: { key: process.env.GEMINI_API_KEY },
     headers: { 'Content-Type': 'application/json' },
-    timeout: options.timeout || 90000
+    timeout,
+    signal,
   };
 
-  try {
-    const response = await axios.post(endpoint, request, requestOptions);
-    return response.data.candidates?.[0]?.content?.parts
-      ?.map(part => part.text || '')
-      .join('') || null;
-  } catch (error) {
-    if (error.response?.status === 429) {
-      console.error('[AI] Gemini rate limited. Retrying in 2s...');
-      await new Promise(resolve => setTimeout(resolve, 2000));
-      try {
-        const retry = await axios.post(endpoint, request, requestOptions);
-        return retry.data.candidates?.[0]?.content?.parts
-          ?.map(part => part.text || '')
-          .join('') || null;
-      } catch (retryError) {
-        const retryDetails = retryError.response?.data?.error?.message || retryError.message;
-        console.error('[AI] Gemini retry failed:', retryDetails);
-        return null;
-      }
+  let lastError = null;
+
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    if (signal?.aborted) {
+      throw new GeminiError('Request was cancelled.', 504, false);
     }
 
-    const details = error.response?.data?.error?.message || error.message;
-    console.error('[AI] Gemini error:', details);
-    return null;
+    try {
+      const response = await axios.post(endpoint, request, requestOptions);
+      const text = response.data.candidates?.[0]?.content?.parts
+        ?.map((part) => part.text || '')
+        .join('') || null;
+
+      if (!text) {
+        throw new GeminiError('Gemini returned an empty response.', 502, true);
+      }
+
+      return text;
+    } catch (error) {
+      lastError = error;
+
+      if (signal?.aborted) {
+        throw new GeminiError('Request was cancelled.', 504, false);
+      }
+
+      if (axios.isAxiosError(error)) {
+        const status = error.response?.status;
+        const details = error.response?.data?.error?.message || error.message;
+
+        if (status === 429) {
+          if (attempt < retries) {
+            const delay = Math.min(1000 * (attempt + 1), 5000);
+            await new Promise((resolve) => setTimeout(resolve, delay));
+            continue;
+          }
+          throw new GeminiError('Gemini API rate limit or quota exceeded.', status, true);
+        }
+
+        if (status === 401 || status === 403) {
+          throw new GeminiError('Gemini API authentication failed. Check API key.', status, false);
+        }
+
+        if (status >= 500) {
+          if (attempt < retries) {
+            const delay = Math.min(1000 * (attempt + 1), 5000);
+            await new Promise((resolve) => setTimeout(resolve, delay));
+            continue;
+          }
+          throw new GeminiError('Gemini service is temporarily unavailable.', 503, true);
+        }
+
+        if (error.code === 'ECONNABORTED' || error.message === 'Network Error') {
+          throw new GeminiError('Gemini API request timed out.', 504, true);
+        }
+
+        throw new GeminiError(`Gemini API error: ${details}`, status || 502, true);
+      }
+
+      throw error;
+    }
   }
+
+  throw lastError || new GeminiError('Gemini API request failed.', 502, true);
 }
 
 export async function analyzeCompetitorContent(posts, competitorName) {
-  const postsSummary = posts.slice(0, 20).map((p, i) => 
+  const postsSummary = posts.slice(0, 20).map((p, i) =>
     `Post ${i + 1}: "${(p.caption || '').substring(0, 200)}" | Likes: ${p.likes} | Comments: ${p.comments} | Shares: ${p.shares} | Type: ${p.contentType} | Category: ${p.contentCategory}`
   ).join('\n');
 
@@ -156,7 +220,7 @@ Return ONLY valid JSON. No markdown.`;
 
   const result = await callGemini([
     { role: 'system', content: 'You are a marketing intelligence analyst. Return only valid JSON.' },
-    { role: 'user', content: prompt }
+    { role: 'user', content: prompt },
   ], { temperature: 0.5 });
 
   const parsed = parseJsonResponse(result);
@@ -174,8 +238,8 @@ export async function generateContentWithAI(options) {
   const platformStrategies = {
     instagram: 'Visual-first hook, emojis, short scannable lines, 8-12 relevant hashtags. Suggest a reel or carousel visual when it fits.',
     linkedin: 'Professional thought-leadership tone, line breaks for readability, 3-5 industry hashtags, no emoji spam.',
-    facebook: 'Conversational and community-focused, emoji sparingly, a question that invites comments, 2-3 hashtags.',
-    tiktok: 'Very short, spoken-style hook for a video caption, 1-2 lines, 3-5 trending-style hashtags.'
+    facebook: 'Friendly, accessible, community-oriented and engaging. Conversational tone with emoji sparingly, a question that invites comments, 2-3 hashtags.',
+    tiktok: 'Very short, spoken-style hook for a video caption, 1-2 lines, 3-5 trending-style hashtags.',
   };
 
   const competitorContext = competitorInsights
@@ -186,10 +250,10 @@ export async function generateContentWithAI(options) {
     ? `\nBusiness background (supporting detail only, never a replacement for the topic):\nBusiness name: ${businessProfile.businessName || 'N/A'}\nIndustry: ${businessProfile.industry || 'N/A'}\nTarget audience: ${businessProfile.targetAudience || 'N/A'}\nBrand tone: ${businessProfile.brandTone || 'N/A'}`
     : '';
 
-  const prompt = `Write 3 distinct variations of ONE social media post.
+  const prompt = `Write 3 distinct variations of ONE social media post about exactly this topic: "${topic}".
 
 === PRIMARY CONTEXT (highest priority) ===
-User request / topic: """${topic}"""
+User topic: """${topic}"""
 
 === POST SETTINGS ===
 Platform: ${platform}
@@ -201,26 +265,25 @@ ${competitorContext}
 ${businessContext}
 
 === NON-NEGOTIABLE RULES ===
-1. The user request above is the single source of truth. Every caption must be about exactly that product, service, business or subject.
-2. First work out what the user is actually asking for (for example: sell a product, teach something, build awareness, drive engagement), then write content that serves that intent.
-3. NEVER substitute a different, generic or unrelated topic. If the user wants to sell mobile phones, the post is about mobile phones - not students, textbooks, apps, or education.
-4. Do not invent a different industry, product or audience than the one in the user request.
-5. Match the objective: sales/leads -> persuasive selling copy with a strong call to action; awareness -> brand-focused storytelling; engagement -> questions and conversation starters; education -> informative and actionable.
-6. Write specific, concrete copy. No filler that could apply to any business.
-7. Respect the platform style and length guidance above.
-8. Each variation needs a genuinely different angle, not a reworded duplicate.
-9. Include relevant hashtags that relate to the user's topic.
-10. Also write an imagePrompt: a detailed text-to-image prompt that visually depicts the exact product, service or subject from the user request, in a clean professional advertising style. It must never depict anything unrelated to the topic.
+1. The user topic above is the single source of truth. Every caption must be about exactly that topic.
+2. NEVER repeat the user's topic phrase inside the caption as a sentence. Do not write "Here's an idea about ${topic}" or "Before choosing something related to ${topic}". Write ABOUT the topic, not about the request.
+3. NEVER substitute a different, generic or unrelated topic.
+4. Match the objective: sales/leads -> persuasive selling copy with strong CTA; awareness -> brand-focused storytelling; engagement -> questions and conversation starters; education -> informative and actionable.
+5. Write specific, concrete copy. No filler that could apply to any business.
+6. Respect the platform style and length guidance above.
+7. Each variation needs a genuinely different angle, not a reworded duplicate.
+8. Include relevant hashtags that relate to the topic.
+9. Also write an imagePrompt: a detailed text-to-image prompt that visually depicts the exact subject from the topic, in a clean professional advertising style.
 
 Return ONLY valid JSON, no markdown, no commentary:
 {
   "variations": [
     {
-      "label": "<short style label>",
-      "caption": "<the post text>",
+      "label": "<short style label like Educational/Professional/Creative>",
+      "caption": "<the post text about the topic>",
       "hashtags": ["tag1", "tag2"],
       "style": "<style label>",
-      "imagePrompt": "<detailed image prompt matching this caption and the user topic>"
+      "imagePrompt": "<detailed image prompt matching this caption and the topic>"
     }
   ],
   "engagementScore": {
@@ -236,8 +299,8 @@ Return ONLY valid JSON, no markdown, no commentary:
 }`;
 
   const result = await callGemini([
-    { role: 'system', content: 'You are an expert social media copywriter. You follow the user topic exactly and never drift to an unrelated subject. You return only valid JSON.' },
-    { role: 'user', content: prompt }
+    { role: 'system', content: 'You are an expert social media copywriter. You follow the user topic exactly and never repeat the topic phrase inside the caption. You write about the topic, not about the request. You return only valid JSON.' },
+    { role: 'user', content: prompt },
   ], { temperature: 0.85, max_tokens: 3000 });
 
   const parsed = parseJsonResponse(result);
@@ -248,11 +311,12 @@ Return ONLY valid JSON, no markdown, no commentary:
   }
   return null;
 }
+
 export async function generateContentIdeas(options) {
   const { industry, competitors, goals, platform } = options;
 
-  const competitorContext = competitors?.length 
-    ? `\nCompetitor landscape:\n${competitors.map(c => `- ${c.name}: strengths=${(c.strengths || []).join(', ')}, themes=${(c.themes || []).join(', ')}`).join('\n')}`
+  const competitorContext = competitors?.length
+    ? `\nCompetitor landscape:\n${competitors.map((c) => `- ${c.name}: strengths=${(c.strengths || []).join(', ')}, themes=${(c.themes || []).join(', ')}`).join('\n')}`
     : '';
 
   const prompt = `Generate 30 content ideas for a ${industry || 'business'} on ${platform || 'social media'}.
@@ -295,7 +359,7 @@ Return ONLY valid JSON:
 
   const result = await callGemini([
     { role: 'system', content: 'You are a content strategy expert. Return only valid JSON.' },
-    { role: 'user', content: prompt }
+    { role: 'user', content: prompt },
   ], { temperature: 0.9, max_tokens: 3000 });
 
   const parsed = parseJsonResponse(result);
@@ -354,7 +418,7 @@ Return ONLY valid JSON:
 
   const result = await callGemini([
     { role: 'system', content: 'You are a social media content strategist. Return only valid JSON.' },
-    { role: 'user', content: prompt }
+    { role: 'user', content: prompt },
   ], { temperature: 0.8, max_tokens: 3000 });
 
   const parsed = parseJsonResponse(result);
@@ -408,7 +472,7 @@ Return ONLY valid JSON:
 
   const result = await callGemini([
     { role: 'system', content: 'You are a digital marketing strategist. Return only valid JSON.' },
-    { role: 'user', content: prompt }
+    { role: 'user', content: prompt },
   ], { temperature: 0.6, max_tokens: 3000 });
 
   const parsed = parseJsonResponse(result);
@@ -445,7 +509,7 @@ Provide detailed analysis as JSON:
 
   const result = await callGemini([
     { role: 'system', content: 'You are a social media analytics expert. Return only valid JSON.' },
-    { role: 'user', content: prompt }
+    { role: 'user', content: prompt },
   ], { temperature: 0.5 });
 
   const parsed = parseJsonResponse(result);
@@ -496,7 +560,7 @@ Return ONLY valid JSON:
 
   const result = await callGemini([
     { role: 'system', content: 'You are a competitive strategy analyst. Return only valid JSON.' },
-    { role: 'user', content: prompt }
+    { role: 'user', content: prompt },
   ], { temperature: 0.5 });
 
   const parsed = parseJsonResponse(result);
@@ -507,7 +571,6 @@ Return ONLY valid JSON:
   }
   return null;
 }
-
 
 export async function generateVisualPrompt({ topic, caption, style, format }) {
   if (!isGeminiConfigured() || !topic) return null;
@@ -530,8 +593,7 @@ Rules:
     [
       {
         role: 'system',
-        content:
-          'You are an expert commercial photography art director. Return only a concise, concrete visual image generation prompt.',
+        content: 'You are an expert commercial photography art director. Return only a concise, concrete visual image generation prompt.',
       },
       { role: 'user', content: prompt },
     ],

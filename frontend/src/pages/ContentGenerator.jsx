@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   Sparkles,
   Copy,
@@ -51,8 +51,10 @@ export default function ContentGenerator() {
 
   const [loading, setLoading] = useState(false);
   const [generatedContent, setGeneratedContent] = useState(null);
+  const [generationError, setGenerationError] = useState(null);
   const [copied, setCopied] = useState(false);
   const [activeVariation, setActiveVariation] = useState(0);
+  const isGenerating = useRef(false);
   const [showIdeas, setShowIdeas] = useState(false);
   const [ideas, setIdeas] = useState(null);
   const [loadingIdeas, setLoadingIdeas] = useState(false);
@@ -94,10 +96,16 @@ export default function ContentGenerator() {
 
   const handleGenerate = async (e) => {
     e.preventDefault();
+
+    if (isGenerating.current) return;
+    isGenerating.current = true;
+
     setLoading(true);
     setGeneratedContent(null);
+    setGenerationError(null);
     setImageError(null);
     setActiveVariation(0);
+
     try {
       const { data } = await api.post('/content/generate', formData);
       setGeneratedContent(data);
@@ -107,12 +115,13 @@ export default function ContentGenerator() {
     } catch (err) {
       const backendMsg = err.response?.data?.message;
       if (err.response?.data?.upgradeRequired) {
-        alert(`${backendMsg}\nCurrent plan: ${err.response?.data?.currentPlan}\nUpgrade your plan to continue.`);
+        setGenerationError(`${backendMsg}\nCurrent plan: ${err.response?.data?.currentPlan}\nUpgrade your plan to continue.`);
       } else {
-        alert(backendMsg || 'Error generating content');
+        setGenerationError(backendMsg || 'AI content generation failed. Please try again.');
       }
     } finally {
       setLoading(false);
+      isGenerating.current = false;
     }
   };
 
@@ -392,10 +401,27 @@ export default function ContentGenerator() {
               </div>
             )}
 
-            <button type="submit" disabled={loading || quotaExhausted} className="gradient-brand w-full py-3 rounded-lg text-white font-medium transition disabled:opacity-70 flex items-center justify-center gap-2 hover:opacity-95">
-              {loading ? <><Loader2 size={16} className="animate-spin" />Generating...</> : <><Sparkles size={16} />Generate Content</>}
+            <button type="submit" disabled={loading} className="gradient-brand w-full py-3 rounded-lg text-white font-medium transition disabled:opacity-70 flex items-center justify-center gap-2 hover:opacity-95">
+              {loading ? <><Loader2 size={16} className="animate-spin" />Gemini AI is creating your content...</> : <><Sparkles size={16} />Generate Content</>}
             </button>
           </form>
+
+          {generationError && (
+            <div className="bg-rose-50 border border-rose-200 rounded-lg p-4 mb-4">
+              <div className="flex items-center gap-2 mb-2">
+                <AlertCircle size={16} className="text-rose-600" />
+                <span className="text-sm text-rose-700 font-medium">Generation failed</span>
+              </div>
+              <p className="text-sm text-rose-700 mb-3 whitespace-pre-wrap">{generationError}</p>
+              <button
+                onClick={handleGenerate}
+                disabled={loading}
+                className="gradient-brand text-white text-sm font-medium py-2 px-4 rounded-lg transition hover:opacity-95 flex items-center gap-2"
+              >
+                <RotateCcw size={14} /> Retry Generation
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="glass-card p-6">
@@ -413,12 +439,6 @@ export default function ContentGenerator() {
                   </div>
                 )}
               </div>
-
-              {generatedContent.generationSource === 'template' && (
-                <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
-                  Gemini isn’t configured on the backend. This content uses a basic template, not Gemini AI.
-                </div>
-              )}
 
               {currentVariation && (
                 <div className="bg-slate-50 rounded-xl p-4 border border-app-border">
