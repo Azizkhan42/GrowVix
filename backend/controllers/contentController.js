@@ -6,7 +6,7 @@ import { generateContentWithAI, generateContentIdeas, generateContentCalendar, i
 import { createNotification } from '../services/notificationService.js';
 import { checkLimit, incrementUsage } from '../middleware/subscriptionMiddleware.js';
 
-const MAX_TOPIC_LENGTH = 500;
+const MAX_TOPIC_LENGTH = 5000;
 const TOPIC_STRIP_PATTERNS = [
   /^(?:please\s+)?(?:can you\s+)?(?:provide|write|create|make|give)\s+(?:me\s+)?(?:(?:some|a)\s+)?(?:social media\s+)?(?:content|post|caption|copy)\s+(?:about|on|for|related to|regarding|concerning|with|to)\s*/i,
   /\s+for\s+(?:my\s+)?(?:facebook|instagram|linkedin|tiktok)\s+audience\b.*$/i,
