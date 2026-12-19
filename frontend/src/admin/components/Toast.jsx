@@ -12,7 +12,7 @@ export function Toast({ type = 'success', message, onClose }) {
 
   return (
     <div
-      className={`fixed bottom-4 right-4 z-50 flex w-full max-w-md items-center gap-3 rounded-lg border px-4 py-3 shadow-lg ${style.bg} ${style.border.split(' ').join(' ')}`}
+      className={`fixed bottom-4 right-4 z-50 flex w-full max-w-md items-center gap-3 rounded-lg border px-4 py-3 shadow-lg ${style.bg} ${style.iconClass}`}
     >
       <Icon size={20} className={style.iconClass} />
       <p className="text-sm font-medium {style.text.split(' ').join(' ')}">{message}</p>
