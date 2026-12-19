@@ -4,9 +4,12 @@ import Competitor from './models/Competitor.js';
 import { fetchInstagramData } from './services/apifyService.js';
 import Post from './models/Post.js';
 import { createNotification } from './services/notificationService.js';
+import UserSubscription from './models/UserSubscription.js';
+import User from './models/User.js';
 
 const CHECK_INTERVAL = 60 * 1000; // Check every 1 minute
 const COMPETITOR_REFRESH_INTERVAL = 6 * 60 * 60 * 1000; // Refresh competitor data every 6 hours
+const SUBSCRIPTION_EXPIRY_CHECK_INTERVAL = 60 * 60 * 1000; // Check expired subscriptions every hour
 
 export const startWorker = () => {
   console.log('--- GrowVix Background Worker Started ---');
@@ -26,6 +29,14 @@ export const startWorker = () => {
       console.error('[Competitor Refresh Error]:', error.message);
     }
   }, COMPETITOR_REFRESH_INTERVAL);
+
+  setInterval(async () => {
+    try {
+      await checkExpiredSubscriptions();
+    } catch (error) {
+      console.error('[Subscription Expiry Error]:', error.message);
+    }
+  }, SUBSCRIPTION_EXPIRY_CHECK_INTERVAL);
 };
 
 async function processDuePosts() {
@@ -133,6 +144,49 @@ async function refreshCompetitorData() {
       console.log(`[Worker] Refreshed "${competitor.name || handle}" (${data.posts.length} posts).`);
     } catch (error) {
       console.error(`[Worker] Failed to refresh "${competitor.name || handle}":`, error.message);
+    }
+  }
+}
+
+async function checkExpiredSubscriptions() {
+  const now = new Date();
+
+  const expiredSubscriptions = await UserSubscription.find({
+    status: 'active',
+    isPaid: true,
+    expiryDate: { $lt: now },
+  }).populate('userId', 'name email plan');
+
+  if (expiredSubscriptions.length === 0) return;
+
+  console.log(`[Worker] Found ${expiredSubscriptions.length} expired subscription(s). Reverting to Free.`);
+
+  for (const sub of expiredSubscriptions) {
+    try {
+      sub.status = 'past_due';
+      sub.planId = 'free';
+      sub.planName = 'Free';
+      sub.monthlyAmount = 0;
+      sub.currency = 'PKR';
+      sub.isPaid = false;
+      await sub.save();
+
+      const user = sub.userId;
+      if (user) {
+        user.plan = 'free';
+        await user.save();
+
+        await createNotification({
+          userId: user._id,
+          title: 'Subscription Expired',
+          message: `Your ${sub.planName} subscription has expired. You have been reverted to the Free plan. Renew to regain access to premium features.`,
+          type: 'subscription_expired',
+          link: '/subscription',
+          metadata: { previousPlan: sub.planName, expiredAt: now },
+        });
+      }
+    } catch (error) {
+      console.error(`[Worker] Failed to expire subscription ${sub._id}:`, error.message);
     }
   }
 }

@@ -19,6 +19,7 @@ import Terms from "./pages/public/Terms";
 
 import Dashboard from "./pages/Dashboard";
 import Subscription from "./pages/Subscription";
+import Payment from "./pages/Payment";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import Notifications from "./pages/Notifications";
@@ -48,6 +49,8 @@ import AdminNotifications from "./admin/pages/Notifications";
 import AdminSupport from "./admin/pages/Support";
 import AdminAnalytics from "./admin/pages/Analytics";
 import AdminSettings from "./admin/pages/Settings";
+import AdminPaymentSettings from "./admin/pages/PaymentSettings";
+import AdminPayments from "./admin/pages/Payments";
 import AdminAuditLogs from "./admin/pages/AuditLogs";
 
 const ProtectedRoute = ({ children }) => {
@@ -116,6 +119,7 @@ function App() {
             <Route path="/analytics" element={<Analytics />} />
             <Route path="/recommendations" element={<Recommendations />} />
             <Route path="/settings" element={<Settings />} />
+            <Route path="/payment" element={<Payment />} />
 
             {/* Nested dashboard routes for robustness */}
             <Route path="/dashboard/analytics" element={<Navigate to="/analytics" replace />} />
@@ -151,6 +155,8 @@ function App() {
             <Route path="/admin/support" element={<AdminSupport />} />
             <Route path="/admin/analytics" element={<AdminAnalytics />} />
             <Route path="/admin/settings" element={<AdminSettings />} />
+            <Route path="/admin/payments" element={<AdminPayments />} />
+            <Route path="/admin/payment-settings" element={<AdminPaymentSettings />} />
             <Route path="/admin/audit-logs" element={<AdminAuditLogs />} />
           </Route>
 

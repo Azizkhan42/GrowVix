@@ -14,6 +14,7 @@ import {
   ArrowRight,
   ExternalLink,
 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
 import { PLANS, getPlan, formatPrice } from '../data/plans';
 import api from '../services/api';
@@ -34,6 +35,7 @@ function pct(used, limit) {
 
 export default function Subscription() {
   const { user, subscription, usage, loading, requestPlanChange, cancelSubscription, refetchSubscription, refetchUsage } = useAuth();
+  const navigate = useNavigate();
   const [openPlans, setOpenPlans] = useState(false);
   const [message, setMessage] = useState(null);
 
@@ -55,6 +57,11 @@ export default function Subscription() {
   };
 
   const handleUpgrade = async (pid) => {
+    const plan = getPlan(pid);
+    if (plan.isPaid) {
+      navigate(`/payment?plan=${pid}`);
+      return;
+    }
     try {
       await requestPlanChange(pid);
       showToast(`Upgrade request to ${getPlan(pid).name} submitted.`);

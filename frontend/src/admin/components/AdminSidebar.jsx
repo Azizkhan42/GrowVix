@@ -25,6 +25,8 @@ const NAV_ITEMS = [
   { name: 'Users', path: '/admin/users', icon: Users },
   { name: 'Roles & Permissions', path: '/admin/roles', icon: Shield },
   { name: 'Subscriptions', path: '/admin/subscriptions', icon: CreditCard },
+  { name: 'Payments', path: '/admin/payments', icon: FileText },
+  { name: 'Payment Settings', path: '/admin/payment-settings', icon: SettingsIcon },
   { name: 'Plans & Pricing', path: '/admin/plans', icon: Briefcase },
   { name: 'AI Usage', path: '/admin/ai-usage', icon: TrendingUp },
   { name: 'Business Profiles', path: '/admin/businesses', icon: Layers },
