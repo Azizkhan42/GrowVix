@@ -2,11 +2,7 @@ import { useState, useEffect } from 'react';
 import {
   Save,
   Phone,
-  Copy,
   AlertCircle,
-  CheckCircle2,
-  ToggleRight,
-  ToggleLeft,
   Loader2,
 } from 'lucide-react';
 import adminApi from '../services/api';
@@ -22,7 +18,7 @@ export default function PaymentSettings() {
     jazzcash_mobile_number: '',
     payment_instructions: '',
   });
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState(null);
 
@@ -77,25 +73,41 @@ export default function PaymentSettings() {
     }));
   };
 
-  const toggleSwitch = (enabled) => (
-    <button
-      onClick={() => {}}
-      className={`relative inline-flex w-11 h-6 shrink-0 cursor-pointer rounded-full border-2 transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-violet-500 disabled:opacity-50 ${
-        enabled ? 'border-violet-500 bg-violet-500' : 'border-slate-300 bg-slate-200'
-      }`}
-    >
-      <span
-        className={`block h-4 w-4 rounded-full bg-white shadow ring-0 ring-white transition-transform duration-200 ease-in-out ${
-          enabled ? 'translate-x-6' : 'translate-x-1'
-        }`}
-      />
-    </button>
-  );
-
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <Loader2 size={24} className="animate-spin text-violet-500" />
+      <div className="glass-card p-6 md:p-8 animate-pulse">
+        <h2 className="text-lg font-semibold text-slate-900 mb-6">Payment Settings</h2>
+        <div className="space-y-6">
+          {[1, 2].map((i) => (
+            <div key={i} className="border border-slate-200 rounded-xl p-5 bg-slate-100">
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-3">
+                  <div className="h-5 w-20 bg-slate-300 rounded" />
+                  <div className="space-y-1">
+                    <div className="h-4 w-24 bg-slate-300 rounded" />
+                    <div className="h-3 w-40 bg-slate-300 rounded" />
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="h-4 w-16 bg-slate-300 rounded-full" />
+                  <div className="relative inline-flex w-11 h-6 shrink-0 cursor-pointer rounded-full border-2 border-slate-300 bg-slate-200">
+                    <span className="block h-4 w-4 rounded-full bg-white shadow translate-x-1" />
+                  </div>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <div className="h-10 bg-slate-300 rounded-lg" />
+                  <div className="h-4 w-3/4 bg-slate-300 rounded" />
+                </div>
+                <div className="space-y-2">
+                  <div className="h-10 bg-slate-300 rounded-lg" />
+                  <div className="h-4 w-3/4 bg-slate-300 rounded" />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
     );
   }
@@ -132,12 +144,10 @@ export default function PaymentSettings() {
                     <span className="text-xs font-medium text-slate-500">{enabled ? 'Enabled' : 'Disabled'}</span>
                     <button
                       onClick={() => toggleMethod(method)}
-                      className="relative inline-flex w-11 h-6 shrink-0 cursor-pointer rounded-full border-2 transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-violet-500 disabled:opacity-50"
+                      className={`relative inline-flex w-11 h-6 shrink-0 cursor-pointer rounded-full border-2 transition-colors duration-300 ease-in-out focus:outline-none focus:ring-2 focus:ring-violet-500 ${enabled ? 'border-violet-500 bg-violet-500' : 'border-slate-300 bg-slate-200'}`}
                     >
                       <span
-                        className={`block h-4 w-4 rounded-full bg-white shadow ring-0 ring-white transition-transform duration-200 ease-in-out ${
-                          enabled ? 'translate-x-6' : 'translate-x-1'
-                        }`}
+                        className={`block h-4 w-4 rounded-full bg-white shadow ring-0 ring-white transition-transform duration-300 ease-in-out ${enabled ? 'translate-x-6' : 'translate-x-1'}`}
                       />
                     </button>
                   </div>
@@ -151,9 +161,7 @@ export default function PaymentSettings() {
                       value={accountTitle}
                       onChange={(e) => setSettings({ ...settings, [`${method}_account_title`]: e.target.value })}
                       disabled={!enabled}
-                      className={`w-full rounded-lg border p-2.5 text-slate-900 focus:border-violet-300 focus:bg-white focus:outline-none focus:ring-2 focus:ring-violet-100 ${
-                        !enabled ? 'bg-slate-50 text-slate-400' : 'bg-white text-slate-900'
-                      }`}
+                      className={`w-full rounded-lg border p-2.5 text-slate-900 focus:border-violet-300 focus:bg-white focus:outline-none focus:ring-2 focus:ring-violet-100 ${!enabled ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-white text-slate-900'}`}
                     />
                   </div>
                   <div className="space-y-2">
@@ -164,9 +172,7 @@ export default function PaymentSettings() {
                       value={mobileNumber}
                       onChange={(e) => setSettings({ ...settings, [`${method}_mobile_number`]: e.target.value })}
                       disabled={!enabled}
-                      className={`w-full rounded-lg border p-2.5 text-slate-900 focus:border-violet-300 focus:bg-white focus:outline-none focus:ring-2 focus:ring-violet-100 ${
-                        !enabled ? 'bg-slate-50 text-slate-400' : 'bg-white text-slate-900'
-                      }`}
+                      className={`w-full rounded-lg border p-2.5 text-slate-900 focus:border-violet-300 focus:bg-white focus:outline-none focus:ring-2 focus:ring-violet-100 ${!enabled ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-white text-slate-900'}`}
                     />
                   </div>
                 </div>
