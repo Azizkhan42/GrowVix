@@ -144,9 +144,9 @@ export const getMyPayments = async (req, res) => {
 export const getPaymentSettings = async (req, res) => {
   try {
     const PlatformSettings = (await import('../models/PlatformSettings.js')).default;
-    const settings = await PlatformSettings.findOne({ category: 'payment' }).lean();
+    const settings = await PlatformSettings.find({ category: 'payment' }).lean();
 
-    if (!settings) {
+    if (!settings || settings.length === 0) {
       return res.json({
         easypaisa: { enabled: false, accountTitle: '', mobileNumber: '' },
         jazzcash: { enabled: false, accountTitle: '', mobileNumber: '' },
@@ -154,18 +154,24 @@ export const getPaymentSettings = async (req, res) => {
       });
     }
 
+    // Aggregate key-value documents into a single settings object
+    const settingsMap = {};
+    settings.forEach((s) => {
+      settingsMap[s.key] = s.value;
+    });
+
     res.json({
       easypaisa: {
-        enabled: settings.easypaisa_enabled !== false,
-        accountTitle: settings.easypaisa_account_title || '',
-        mobileNumber: settings.easypaisa_mobile_number || '',
+        enabled: settingsMap.easypaisa_enabled !== false,
+        accountTitle: settingsMap.easypaisa_account_title || '',
+        mobileNumber: settingsMap.easypaisa_mobile_number || '',
       },
       jazzcash: {
-        enabled: settings.jazzcash_enabled !== false,
-        accountTitle: settings.jazzcash_account_title || '',
-        mobileNumber: settings.jazzcash_mobile_number || '',
+        enabled: settingsMap.jazzcash_enabled !== false,
+        accountTitle: settingsMap.jazzcash_account_title || '',
+        mobileNumber: settingsMap.jazzcash_mobile_number || '',
       },
-      instructions: settings.payment_instructions || '',
+      instructions: settingsMap.payment_instructions || '',
     });
   } catch (error) {
     console.error('[Get Payment Settings] Error:', error.message);
