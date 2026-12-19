@@ -89,6 +89,14 @@ import {
   getAuditStats,
 } from '../controllers/admin/auditController.js';
 
+import {
+  getAllPayments,
+  getPaymentDetails,
+  approvePayment,
+  rejectPayment,
+  updatePaymentSettings,
+} from '../controllers/paymentController.js';
+
 const router = express.Router();
 
 // All admin routes require admin authentication
@@ -170,5 +178,12 @@ router.patch('/settings/feature-flags/:key', updateFeatureFlag);
 // Audit Logs
 router.get('/audit-logs', getAuditLogs);
 router.get('/audit-logs/stats', getAuditStats);
+
+// Payments
+router.get('/payments', getAllPayments);
+router.get('/payments/:id', getPaymentDetails);
+router.patch('/payments/:id/approve', approvePayment);
+router.patch('/payments/:id/reject', rejectPayment);
+router.post('/payment-settings', updatePaymentSettings);
 
 export default router;
