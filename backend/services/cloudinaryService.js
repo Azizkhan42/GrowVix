@@ -1,5 +1,4 @@
 import { v2 as cloudinary } from 'cloudinary';
-import { CloudinaryStorage } from 'multer-storage-cloudinary';
 import streamifier from 'streamifier';
 import multer from 'multer';
 
@@ -11,24 +10,16 @@ cloudinary.config({
 
 export { cloudinary };
 
-// Storage for receipt uploads to Cloudinary
-const storage = new CloudinaryStorage({
-  cloudinary,
-  params: {
-    folder: 'growvix/receipts',
-    resource_type: 'image',
-    allowed_formats: ['jpg', 'jpeg', 'png', 'pdf'],
-    transformation: [{ quality: 'auto', fetch_format: 'auto' }],
-  },
-});
+// Memory storage - files held in buffer, then uploaded to Cloudinary
+const storage = multer.memoryStorage();
 
 export const uploadReceipt = multer({
   storage,
   limits: { fileSize: 10 * 1024 * 1024 }, // 10MB max
 }).single('receipt');
 
-// Upload a buffer/stream to Cloudinary (for programmatic use)
-export const uploadToCloudinary = (buffer, options = {}) => {
+// Upload a buffer to Cloudinary
+export const uploadBufferToCloudinary = (buffer, options = {}) => {
   return new Promise((resolve, reject) => {
     const uploadStream = cloudinary.uploader.upload_stream(
       {

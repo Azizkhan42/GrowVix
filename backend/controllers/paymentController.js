@@ -5,6 +5,7 @@ import AdminAuditLog from '../models/AdminAuditLog.js';
 import { logAdminAction } from '../middleware/adminMiddleware.js';
 import { createNotification } from '../services/notificationService.js';
 import { getPlanDefinition } from '../config/planDefinitions.js';
+import { uploadBufferToCloudinary } from '../services/cloudinaryService.js';
 
 const ADD_MONTHS = (date) => {
   const d = new Date(date);
@@ -53,7 +54,13 @@ export const submitPayment = async (req, res) => {
       return res.status(400).json({ message: 'Payment receipt is required.' });
     }
 
-    const receiptUrl = req.file?.path || req.file?.secure_url || '';
+    // Upload receipt buffer to Cloudinary
+    const cloudinaryResult = await uploadBufferToCloudinary(req.file.buffer, {
+      resource_type: 'auto',
+      folder: 'growvix/receipts',
+    });
+
+    const receiptUrl = cloudinaryResult.secure_url;
 
     const payment = await Payment.create({
       userId,
