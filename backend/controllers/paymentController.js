@@ -53,7 +53,7 @@ export const submitPayment = async (req, res) => {
       return res.status(400).json({ message: 'Payment receipt is required.' });
     }
 
-    const receiptUrl = `/api/payment/receipts/${req.file.filename}`;
+    const receiptUrl = req.file?.path || req.file?.secure_url || '';
 
     const payment = await Payment.create({
       userId,
