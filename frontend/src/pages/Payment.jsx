@@ -118,7 +118,11 @@ export default function Payment() {
       formData.append('notes', notes);
       formData.append('receipt', receiptFile);
 
-      const { data } = await api.post('/payment/submit', formData);
+      const { data } = await api.post('/payment/submit', formData, {
+        headers: {
+          'Content-Type': undefined, // Let axios set multipart/form-data with boundary
+        },
+      });
       setSuccess(data.message || 'Payment submitted successfully.');
       setTransactionId('');
       setPaymentAmount('');
