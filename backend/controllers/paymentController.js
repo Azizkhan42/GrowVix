@@ -255,7 +255,7 @@ export const approvePayment = async (req, res) => {
     }
 
     const { id } = req.params;
-    const { adminNote } = req.body;
+    const { adminNote } = req.body || {};
 
     const payment = await Payment.findById(id);
     if (!payment) return res.status(404).json({ message: 'Payment not found' });
