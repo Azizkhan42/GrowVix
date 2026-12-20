@@ -49,6 +49,20 @@ const upload = multer({
   limits: { fileSize: 10 * 1024 * 1024 }, // 10MB max
 });
 
+// Multer error handling middleware
+const handleMulterError = (err, req, res, next) => {
+  if (err instanceof multer.MulterError) {
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      return res.status(400).json({ message: 'File too large. Maximum 10MB allowed.' });
+    }
+    return res.status(400).json({ message: err.message || 'File upload error.' });
+  }
+  if (err) {
+    return res.status(400).json({ message: err.message || 'File upload error.' });
+  }
+  next();
+};
+
 // Serve receipt files
 router.get('/receipts/:fileName', (req, res) => {
   const filePath = path.join(uploadsDir, req.params.fileName);
@@ -59,7 +73,7 @@ router.get('/receipts/:fileName', (req, res) => {
 });
 
 // Customer payment routes
-router.post('/submit', protect, upload.single('receipt'), submitPayment);
+router.post('/submit', protect, upload.single('receipt'), handleMulterError, submitPayment);
 router.get('/my-payments', protect, getMyPayments);
 router.get('/settings', getPaymentSettings);
 
