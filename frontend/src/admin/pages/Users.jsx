@@ -10,6 +10,9 @@ import {
   MoreHorizontal,
   Mail,
   Clock,
+  Trash2,
+  Edit3,
+  ChevronRight,
 } from 'lucide-react';
 import adminApi from '../services/api';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -245,11 +248,23 @@ export default function AdminUsers() {
                           <Shield size={16} />
                         </button>
                         <button
+                          onClick={() => setConfirmDialog({
+                            open: true,
+                            title: 'Edit User Details',
+                            message: `Edit details for ${user.name}`,
+                            onConfirm: () => setConfirmDialog(null),
+                          })}
+                          className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition"
+                          title="Edit Details"
+                        >
+                          <Edit3 size={16} />
+                        </button>
+                        <button
                           onClick={() => handleDelete(user)}
                           className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition"
                           title="Delete Account"
                         >
-                          <Mail size={16} />
+                          <Trash2 size={16} />
                         </button>
                         <button
                           onClick={() => setConfirmDialog({
@@ -261,7 +276,7 @@ export default function AdminUsers() {
                           className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition"
                           title="View Details"
                         >
-                          <MoreHorizontal size={16} />
+                          <ChevronRight size={16} />
                         </button>
                       </div>
                     </td>
