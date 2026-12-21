@@ -1,7 +1,12 @@
+import mongoose from 'mongoose';
 import User from '../../models/User.js';
 import UserSubscription from '../../models/UserSubscription.js';
 import BusinessProfile from '../../models/BusinessProfile.js';
 import MonthlyUsage from '../../models/MonthlyUsage.js';
+import SocialAccount from '../../models/SocialAccount.js';
+import Competitor from '../../models/Competitor.js';
+import Content from '../../models/Content.js';
+import ScheduledPost from '../../models/ScheduledPost.js';
 import AdminAuditLog from '../../models/AdminAuditLog.js';
 import { logAdminAction } from '../../middleware/adminMiddleware.js';
 
@@ -137,13 +142,15 @@ export const deleteUser = async (req, res) => {
       return res.status(403).json({ message: 'Cannot delete administrator accounts' });
     }
 
-    await UserSubscription.deleteMany({ userId });
-    await BusinessProfile.deleteOne({ userId });
-    await MonthlyUsage.deleteMany({ userId });
-    await SocialAccount.deleteMany({ userId });
-    await Competitor.deleteMany({ userId });
-    await Content.deleteMany({ userId });
-    await ScheduledPost.deleteMany({ userId });
+    const userObjectId = new mongoose.Types.ObjectId(userId);
+
+    await UserSubscription.deleteMany({ userId: userObjectId });
+    await BusinessProfile.deleteOne({ userId: userObjectId });
+    await MonthlyUsage.deleteMany({ userId: userObjectId });
+    await SocialAccount.deleteMany({ userId: userObjectId });
+    await Competitor.deleteMany({ userId: userObjectId });
+    await Content.deleteMany({ userId: userObjectId });
+    await ScheduledPost.deleteMany({ userId: userObjectId });
     await user.deleteOne();
 
     await logAdminAction(req.user.id, 'delete_user', 'User', user._id, { targetEmail: user.email, targetName: user.name }, true);
