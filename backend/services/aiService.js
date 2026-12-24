@@ -80,7 +80,7 @@ export async function callGemini(messages, options = {}) {
   }
 
   const configuredModel =
-    options.model || process.env.GEMINI_MODEL || "gemini-3.6-flash";
+    options.model || process.env.GEMINI_MODEL || "gemini-1.5-flash";
   const model =
     configuredModel === "gemini-2.5-flash"
       ? "gemini-2.5-flash"
