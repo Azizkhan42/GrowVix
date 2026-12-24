@@ -36,7 +36,7 @@ export const getGapAnalysis = async (req, res) => {
           gapData.aiGaps = aiGaps;
         }
       } catch (err) {
-        console.error('[Gap Analysis] AI error:', err.message);
+        console.error('[Gap Analysis] Cloudflare AI error:', err.message);
       }
     }
 
@@ -84,7 +84,7 @@ export const getRecommendations = async (req, res) => {
           businessProfile
         });
       } catch (err) {
-        console.error('[Recommendations] AI error:', err.message);
+        console.error('[Recommendations] Cloudflare AI error:', err.message);
       }
     }
 
@@ -198,7 +198,7 @@ export const refreshRecommendations = async (req, res) => {
           businessProfile
         });
       } catch (err) {
-        console.error('[Recommendations Refresh] AI error:', err.message);
+        console.error('[Recommendations Refresh] Cloudflare AI error:', err.message);
       }
     }
 

@@ -235,7 +235,7 @@ async function processGenerationJobs() {
       job.result = result;
       job.timing.completedAt = new Date();
       if (job.timing && result.timing) {
-        job.timing.geminiDurationMs = result.timing.geminiDurationMs;
+        job.timing.cloudflareDurationMs = result.timing.cloudflareDurationMs;
         job.timing.dbDurationMs = result.timing.dbDurationMs;
         job.timing.totalDurationMs = result.timing.totalDurationMs;
       }
@@ -249,7 +249,7 @@ async function processGenerationJobs() {
       job.error = {
         message: error.message,
         statusCode: error.statusCode || 500,
-        generationSource: 'gemini',
+        generationSource: 'cloudflare',
         retryable: error.retryable !== false,
       };
       job.timing.completedAt = new Date();

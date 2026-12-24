@@ -182,21 +182,18 @@ export const getSystemHealth = async (req, res) => {
     checks.push({ service: 'MongoDB', status: 'down', message: e.message });
   }
 
-  const geminiKey = process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'your_gemini_api_key_here';
+  const cfToken = process.env.CLOUDFLARE_API_TOKEN && process.env.CLOUDFLARE_API_TOKEN.startsWith('cfut_');
   checks.push({
-    service: 'Gemini AI',
-    status: geminiKey ? 'configured' : 'not_configured',
-    message: geminiKey ? 'API key is present' : 'API key not configured',
+    service: 'Cloudflare Workers AI',
+    status: cfToken ? 'configured' : 'not_configured',
+    message: cfToken ? 'API token is present' : 'API token not configured',
   });
-
   const apifyKey = process.env.APIFY_API_TOKEN && process.env.APIFY_API_TOKEN.startsWith('apify_api_');
   checks.push({
     service: 'Apify',
     status: apifyKey ? 'configured' : 'not_configured',
     message: apifyKey ? 'API token is present' : 'API token not configured',
   });
-
-  const cfToken = process.env.CLOUDFLARE_API_TOKEN && process.env.CLOUDFLARE_API_TOKEN.startsWith('cfut_');
   checks.push({
     service: 'Image Generation',
     status: cfToken ? 'configured' : 'not_configured',

@@ -1,21 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildGeminiGenerationConfig } from '../services/aiService.js';
+import { isCloudflareConfigured, getConfiguredTextModel, DEFAULT_TEXT_MODEL } from '../services/ai/index.js';
 
-test('Gemini 3.x requests omit deprecated sampling parameters', () => {
-  const config = buildGeminiGenerationConfig('gemini-3.6-flash', {
-    temperature: 0.85,
-    max_tokens: 3000
-  });
-
-  assert.deepEqual(config, { maxOutputTokens: 3000 });
+test('Cloudflare AI default text model is configured', () => {
+  assert.equal(DEFAULT_TEXT_MODEL, '@cf/zai-org/glm-4.7-flash');
 });
 
-test('older Gemini models retain supported temperature configuration', () => {
-  const config = buildGeminiGenerationConfig('gemini-2.5-flash', {
-    temperature: 0.5,
-    max_tokens: 1500
-  });
+test('getConfiguredTextModel returns env or default', () => {
+  const model = getConfiguredTextModel();
+  assert.equal(model, '@cf/zai-org/glm-4.7-flash');
+});
 
-  assert.deepEqual(config, { maxOutputTokens: 1500, temperature: 0.5 });
+test('isCloudflareConfigured returns boolean', () => {
+  assert.equal(typeof isCloudflareConfigured(), 'boolean');
 });

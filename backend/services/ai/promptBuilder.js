@@ -1,0 +1,407 @@
+const PLATFORM_STRATEGIES = {
+  instagram:
+    'Visual-first hook, emojis, short scannable lines, 8-12 relevant hashtags. Suggest a reel or carousel visual when it fits.',
+  linkedin:
+    'Professional thought-leadership tone, line breaks for readability, 3-5 industry hashtags, no emoji spam.',
+  facebook:
+    'Friendly, accessible, community-oriented and engaging. Conversational tone with emoji sparingly, a question that invites comments, 2-3 hashtags.',
+};
+
+export function buildContentGenerationPrompt({
+  topic,
+  platform,
+  tone = 'Professional',
+  audience = 'General audience',
+  objective = 'engagement',
+  competitorInsights = null,
+  businessProfile = null,
+}) {
+  const platformStrategy = PLATFORM_STRATEGIES[platform] || PLATFORM_STRATEGIES.facebook;
+
+  const competitorContext = competitorInsights
+    ? `\nCompetitor patterns to learn from (do NOT copy, and do NOT let these override the topic above):\n${JSON.stringify(competitorInsights, null, 2)}`
+    : '';
+
+  const businessContext = businessProfile
+    ? `\nBusiness background (supporting detail only, never a replacement for the topic):\nBusiness name: ${businessProfile.businessName || 'N/A'}\nIndustry: ${businessProfile.industry || 'N/A'}\nTarget audience: ${businessProfile.targetAudience || 'N/A'}\nBrand tone: ${businessProfile.brandTone || 'N/A'}`
+    : '';
+
+  return `Write 3 distinct variations of ONE social media post about exactly this topic: "${topic}".
+
+=== PRIMARY CONTEXT (highest priority) ===
+User topic: """${topic}"""
+
+=== POST SETTINGS ===
+Platform: ${platform}
+Tone: ${tone}
+Target audience: ${audience}
+Marketing objective: ${objective}
+${platformStrategy}
+${competitorContext}
+${businessContext}
+
+=== NON-NEGOTIABLE RULES ===
+1. The user topic above is the single source of truth. Every caption must be about exactly that topic.
+2. NEVER repeat the user's topic phrase inside the caption as a sentence. Do not write "Here's an idea about ${topic}" or "Before choosing something related to ${topic}". Write ABOUT the topic, not about the request.
+3. NEVER substitute a different, generic or unrelated topic.
+4. Match the objective: sales/leads -> persuasive selling copy with strong CTA; awareness -> brand-focused storytelling; engagement -> questions and conversation starters; education -> informative and actionable.
+5. Write specific, concrete copy. No filler that could apply to any business.
+6. Respect the platform style and length guidance above.
+7. Each variation needs a genuinely different angle, not a reworded duplicate.
+8. Include relevant hashtags that relate to the topic.
+9. Also write an imagePrompt: a detailed text-to-image prompt that visually depicts the exact subject from the topic, in a clean professional advertising style.
+
+Return ONLY valid JSON, no markdown, no commentary:
+{
+  "variations": [
+    {
+      "label": "<short style label like Educational/Professional/Creative>",
+      "caption": "<the post text about the topic>",
+      "hashtags": ["tag1", "tag2"],
+      "style": "<style label>",
+      "imagePrompt": "<detailed image prompt matching this caption and the topic>"
+    }
+  ],
+  "engagementScore": {
+    "overall": <0-100>,
+    "hook": <0-100>,
+    "value": <0-100>,
+    "clarity": <0-100>,
+    "emotionalAppeal": <0-100>,
+    "cta": <0-100>,
+    "audienceRelevance": <0-100>,
+    "explanation": "<one or two sentences>"
+  }
+}`;
+}
+
+export function buildContentIdeasPrompt({
+  industry = 'business',
+  competitors = [],
+  goals = ['engagement', 'brand awareness', 'leads'],
+  platform = 'social media',
+}) {
+  const competitorContext = competitors?.length
+    ? `\nCompetitor landscape:\n${competitors.map((c) => `- ${c.name}: strengths=${(c.strengths || []).join(', ')}, themes=${(c.themes || []).join(', ')}`).join('\n')}`
+    : '';
+
+  return `Generate 30 content ideas for a ${industry} on ${platform}.
+
+Goals: ${goals.join(', ')}
+${competitorContext}
+
+For each idea provide:
+- title (short, catchy)
+- hook (first line that grabs attention)
+- format (post, reel, carousel, story, thread, video)
+- targetAudience (specific segment)
+- objective (engagement, awareness, leads, sales, education, community, authority, promotion)
+- cta (call to action)
+- whyItCouldWork (1 sentence explanation)
+
+Distribute across categories:
+- 5 educational posts
+- 5 engagement posts
+- 5 promotional posts
+- 5 storytelling posts
+- 5 authority-building posts
+- 5 video/reel concepts
+
+Return ONLY valid JSON:
+{
+  "ideas": [
+    {
+      "title": "...",
+      "hook": "...",
+      "format": "...",
+      "category": "...",
+      "targetAudience": "...",
+      "objective": "...",
+      "cta": "...",
+      "whyItCouldWork": "..."
+    }
+  ]
+}`;
+}
+
+export function buildContentCalendarPrompt({
+  businessProfile,
+  competitorInsights = null,
+  contentPerformance = null,
+  platform = 'multi-platform',
+}) {
+  return `Create a 7-day content calendar for a ${businessProfile?.industry || 'business'}.
+
+Business: ${businessProfile?.businessName || 'My Business'}
+Brand Tone: ${businessProfile?.brandTone || 'professional'}
+Target Audience: ${businessProfile?.targetAudience || 'General'}
+Platform: ${platform}
+
+${competitorInsights ? `Competitor insights:\n${JSON.stringify(competitorInsights, null, 2)}` : ''}
+${contentPerformance ? `Your past performance insights:\n${JSON.stringify(contentPerformance, null, 2)}` : ''}
+
+Create entries for Monday through Sunday. For each day provide:
+- day (monday-sunday)
+- platform (instagram, linkedin, facebook)
+- contentType (Reel, Carousel, Text Post, Image Post, Story, Thread, Video)
+- topic (specific topic for the post)
+- hook (attention-grabbing opening line)
+- format (description of the content format)
+- objective (engagement, awareness, leads, sales, education, community, authority, promotion)
+- cta (call to action)
+- bestTime (suggested posting time like "9:00 AM" or "2:00 PM")
+- reasoning (why this content works for this day)
+
+Vary the content types throughout the week. Include a mix of educational, promotional, engagement, and storytelling content.
+
+Return ONLY valid JSON:
+{
+  "calendar": [
+    {
+      "day": "monday",
+      "platform": "linkedin",
+      "contentType": "Carousel",
+      "topic": "...",
+      "hook": "...",
+      "format": "...",
+      "objective": "education",
+      "cta": "...",
+      "bestTime": "9:00 AM",
+      "reasoning": "..."
+    }
+  ]
+}`;
+}
+
+export function buildRecommendationsPrompt({
+  digitalScore,
+  competitorGap,
+  contentPerformance,
+  businessProfile,
+}) {
+  return `Generate strategic recommendations for this business.
+
+Digital Health Score: ${digitalScore?.overall || 0}/100
+Dimensions: ${JSON.stringify(digitalScore?.dimensions || {}, null, 2)}
+
+${competitorGap ? `Competitor Gap Analysis:\n${JSON.stringify(competitorGap, null, 2)}` : ''}
+${contentPerformance ? `Content Performance:\n${JSON.stringify(contentPerformance, null, 2)}` : ''}
+${businessProfile ? `Business: ${businessProfile.businessName}, Industry: ${businessProfile.industry}` : ''}
+
+Generate 5-8 actionable recommendations. Each must have:
+- type: "critical", "high", "medium", or "low"
+- category: "content", "engagement", "posting", "strategy", "competitor", "profile", or "platform"
+- problem: clear statement of the issue
+- evidence: specific data or observation supporting this
+- recommendation: actionable step to fix it
+- expectedBenefit: what they'll gain
+- estimatedEffort: "low", "medium", or "high"
+- reason: why this matters
+
+Prioritize based on impact and effort. Start with critical issues.
+
+Return ONLY valid JSON:
+{
+  "recommendations": [
+    {
+      "type": "critical",
+      "category": "...",
+      "problem": "...",
+      "evidence": "...",
+      "recommendation": "...",
+      "expectedBenefit": "...",
+      "estimatedEffort": "medium",
+      "reason": "..."
+    }
+  ]
+}`;
+}
+
+export function buildPostAnalysisPrompt(post) {
+  return `Analyze this social media post for marketing insights.
+
+Caption: "${(post.caption || '').substring(0, 500)}"
+Platform: ${post.platform}
+Likes: ${post.likes}
+Comments: ${post.comments}
+Shares: ${post.shares}
+Views: ${post.views || 'N/A'}
+Content Type: ${post.contentType}
+Content Category: ${post.contentCategory}
+Engagement Rate: ${post.engagementRate}%
+
+Provide detailed analysis as JSON:
+{
+  "strategy": "<marketing strategy used>",
+  "whyItWorked": "<why this content performed>",
+  "improvementIdea": "<specific improvement suggestion>",
+  "contentTypeAssessment": "<evaluation of content type choice>",
+  "engagementInsight": "<what engagement metrics reveal>",
+  "recommendation": "<what to learn from this post>"
+}`;
+}
+
+export function buildGapAnalysisPrompt(myData, competitorData) {
+  return `Perform a competitive gap analysis.
+
+MY BUSINESS:
+${JSON.stringify(myData, null, 2)}
+
+COMPETITORS:
+${JSON.stringify(competitorData, null, 2)}
+
+Identify:
+1. What competitors are doing that I'm not
+2. Specific areas where I'm underperforming
+3. Opportunities I'm missing
+4. Concrete actions to close gaps
+
+Return ONLY valid JSON:
+{
+  "gaps": [
+    {
+      "area": "<area of gap>",
+      "competitorDoing": "<what competitors do>",
+      "myStatus": "<what I do>",
+      "impact": "<high/medium/low>",
+      "action": "<specific action to close gap>",
+      "priority": "<critical/high/medium/low>"
+    }
+  ],
+  "advantages": [
+    {
+      "area": "<where I'm ahead>",
+      "evidence": "<data>",
+      "recommendation": "<how to maintain/leverage>"
+    }
+  ],
+  "executiveSummary": "<overall competitive position summary>"
+}`;
+}
+
+export function buildCompetitorContentAnalysisPrompt(posts, competitorName) {
+  const postsSummary = posts
+    .slice(0, 20)
+    .map(
+      (p, i) =>
+        `Post ${i + 1}: "${(p.caption || '').substring(0, 200)}" | Likes: ${p.likes} | Comments: ${p.comments} | Shares: ${p.shares} | Type: ${p.contentType} | Category: ${p.contentCategory}`
+    )
+    .join('\n');
+
+  return `You are a competitive intelligence analyst. Analyze this competitor's social media content.
+
+Competitor: ${competitorName}
+
+Posts analyzed:
+${postsSummary}
+
+Provide a JSON analysis with:
+{
+  "contentDistribution": {
+    "educational": <percentage>,
+    "promotional": <percentage>,
+    "entertainment": <percentage>,
+    "social_proof": <percentage>,
+    "behind_scenes": <percentage>,
+    "engagement": <percentage>
+  },
+  "topPatterns": [
+    {"pattern": "<description>", "impact": "<high/medium/low>", "evidence": "<why>"}
+  ],
+  "postingPatterns": {
+    "averageFrequency": "<posts per week estimate>",
+    "bestContentType": "<type>",
+    "bestPerformingCategory": "<category>",
+    "engagementStyle": "<how they engage audience>"
+  },
+  "strengths": ["<list of strengths>"],
+  "weaknesses": ["<list of weaknesses>"],
+  "contentThemes": ["<recurring themes>"],
+  "executiveSummary": "<2-3 sentence executive summary>",
+  "opportunities": ["<list of opportunities>"],
+  "threats": ["<list of threats>"],
+  "marketingGaps": [
+    {"gap": "<gap description>", "action": "<recommended action>"}
+  ],
+  "recommendations": ["<recommendation 1>", "<recommendation 2>"],
+  "contentIdeas": [
+    {"title": "<idea title>", "format": "<format>", "description": "<description>"}
+  ],
+  "aiSummary": "<2-3 sentence executive summary>"
+}
+
+Return ONLY valid JSON. No markdown.`;
+}
+
+export function buildVisualPrompt({
+  topic,
+  caption,
+  style = 'Product photography',
+  format = 'square',
+  imagePrompt = '',
+}) {
+  const styleModifiers = {
+    'Product photography':
+      'Professional commercial product photography, studio lighting, clean uncluttered background, sharp focus, high detail, photorealistic, no text, no watermark',
+    'Professional advertising':
+      'High-end commercial advertising photograph, cinematic lighting, balanced composition, vibrant natural colors, marketing campaign visual, no text, no watermark',
+    Corporate:
+      'Clean corporate editorial photography, modern professional environment, natural studio lighting, trustworthy aesthetic, sharp focus, no text, no watermark',
+    Minimalist:
+      'Minimalist commercial photography, clean composition, generous negative space, refined modern aesthetic, soft studio lighting, no text, no watermark',
+    Lifestyle:
+      'Authentic lifestyle photography, warm natural sunlight, real-world setting, candid high-resolution visual, sharp subject focus, no text, no watermark',
+    'Educational illustrations':
+      'Clean modern visual illustration, clear focal subject, balanced lighting, crisp studio quality, professional educational visual, no text, no words, no watermark',
+    'Creative graphics':
+      'Modern creative editorial photography and visual art direction, bold clean composition, studio lighting, high detail, no text, no watermark',
+  };
+
+  const formatDescriptions = {
+    square: 'balanced square 1:1 composition',
+    portrait: 'vertical portrait 4:5 composition',
+    landscape: 'wide landscape 16:9 composition',
+  };
+
+  const styleConfig = styleModifiers[style] || styleModifiers['Product photography'];
+  const formatConfig = formatDescriptions[format] || formatDescriptions.square;
+
+  const cleanCaption = (caption || '')
+    .replace(/https?:\/\/\S+/gi, ' ')
+    .replace(/#[a-zA-Z0-9_]+/g, ' ')
+    .replace(/[\r\n]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 180);
+
+  const subject = String(topic || 'professional marketing subject')
+    .replace(
+      /\b(advantages and disadvantages|pros and cons|benefits of|promotional campaign|marketing campaign|advertisement|ad campaign|social media post|how to|guide to|tips for)\b/gi,
+      ' '
+    )
+    .replace(/\s+/g, ' ')
+    .trim() || 'professional marketing subject';
+
+  const validSuppliedPrompt =
+    typeof imagePrompt === 'string' &&
+    imagePrompt.trim().length >= 20 &&
+    !/^null\b/i.test(imagePrompt.trim()) &&
+    !/pollinations/i.test(imagePrompt)
+      ? imagePrompt.trim()
+      : '';
+
+  let sceneDescription = validSuppliedPrompt;
+
+  if (!sceneDescription) {
+    const captionHint = cleanCaption && cleanCaption.toLowerCase() !== topic.toLowerCase()
+      ? ` Relevant visual context: ${cleanCaption}.`
+      : '';
+    sceneDescription = `A crisp, photorealistic real-world visual whose primary main subject is ${subject}.${captionHint} Show ${subject} clearly in an authentic, fitting environment`;
+  }
+
+  const finalPrompt = `${sceneDescription}. ${formatConfig}. ${styleConfig}. Focus strictly on depicting ${topic || 'the requested subject'}; never include unrelated objects, cartoon mascots, text overlays, labels, or watermarks.`;
+
+  return finalPrompt.slice(0, 2000);
+}
+
+export { PLATFORM_STRATEGIES };

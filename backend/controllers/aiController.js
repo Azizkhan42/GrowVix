@@ -33,7 +33,7 @@ export const analyzePost = async (req, res) => {
           analysisResult = aiAnalysis;
         }
       } catch (err) {
-        console.error('[AI Analysis] Gemini error:', err.message);
+        console.error('[AI Analysis] Cloudflare AI error:', err.message);
       }
     }
 

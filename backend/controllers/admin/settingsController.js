@@ -2,7 +2,7 @@ import PlatformSettings from '../../models/PlatformSettings.js';
 import AdminAuditLog from '../../models/AdminAuditLog.js';
 import { logAdminAction } from '../../middleware/adminMiddleware.js';
 
-const SENSITIVE_KEYS = ['gemini_api_key', 'apify_api_token', 'cloudflare_api_token', 'facebook_client_secret', 'linkedin_client_secret', 'jwt_secret'];
+const SENSITIVE_KEYS = ['cloudflare_api_token', 'apify_api_token', 'facebook_client_secret', 'linkedin_client_secret', 'jwt_secret'];
 
 export const getSettings = async (req, res) => {
   try {

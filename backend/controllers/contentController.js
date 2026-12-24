@@ -27,15 +27,15 @@ export function extractContentSubject(request) {
   return cleaned.trim();
 }
 
-function validateGeminiResponse(parsed, topic) {
+function validateCloudflareResponse(parsed, topic) {
   if (!parsed || typeof parsed !== 'object') {
-    throw new GeminiError('Gemini returned an invalid response structure.', 502, true);
+    throw new GeminiError('Cloudflare AI returned an invalid response structure.', 502, true);
   }
 
   const { variations, engagementScore } = parsed;
 
   if (!Array.isArray(variations) || variations.length === 0) {
-    throw new GeminiError('Gemini returned no content variations.', 502, true);
+    throw new GeminiError('Cloudflare AI returned no content variations.', 502, true);
   }
 
   const validVariations = [];
@@ -53,10 +53,10 @@ function validateGeminiResponse(parsed, topic) {
 
     if (captionLower === topicLower) continue;
 
-    if (captionLower.includes('here\'s a practical idea about') ||
+    if (captionLower.includes("here's a practical idea about") ||
         captionLower.includes('here is a practical idea about') ||
         captionLower.includes('before choosing or trying something related to') ||
-        (captionLower.includes('what\'s your experience with') &&
+        (captionLower.includes("what's your experience with") &&
          captionLower.includes(topicLower.split(' ').slice(0, 3).join(' ')))) {
       continue;
     }
@@ -71,7 +71,7 @@ function validateGeminiResponse(parsed, topic) {
   }
 
   if (validVariations.length === 0) {
-    throw new GeminiError('Gemini returned no valid content variations after validation.', 502, true);
+    throw new GeminiError('Cloudflare AI returned no valid content variations after validation.', 502, true);
   }
 
   if (!engagementScore || typeof engagementScore !== 'object') {
@@ -228,14 +228,14 @@ async function runGeneration(job, log) {
     log('START', 'Generation job started');
 
     if (!isGeminiConfigured()) {
-      log('ERROR', 'Gemini API key is not configured');
+      log('ERROR', 'Cloudflare AI is not configured');
       throw new GeminiError('AI content generation is not configured. Please contact support.', 401, false);
     }
 
     const { competitorInsights, businessProfile, contextDurationMs } = await loadUserContext(userId, log);
 
-    log('GEMINI_START', 'Sending request to Gemini API');
-    timing.geminiStartAt = new Date();
+    log('CLOUDFLARE_START', 'Sending request to Cloudflare Workers AI');
+    timing.cloudflareStartAt = new Date();
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), DEFAULT_GEMINI_TIMEOUT_MS);
@@ -256,29 +256,29 @@ async function runGeneration(job, log) {
         requestId,
         timeout: DEFAULT_GEMINI_TIMEOUT_MS,
       });
-      log('GEMINI_RESPONSE', 'Gemini API response received');
+      log('CLOUDFLARE_RESPONSE', 'Cloudflare Workers AI response received');
     } catch (err) {
       clearTimeout(timeoutId);
-      timing.geminiEndAt = new Date();
-      timing.geminiDurationMs = Date.now() - timing.geminiStartAt;
+      timing.cloudflareEndAt = new Date();
+      timing.cloudflareDurationMs = Date.now() - timing.cloudflareStartAt;
 
-      log('GEMINI_ERROR', `Gemini API failed: ${err.message}`);
+      log('CLOUDFLARE_ERROR', `Cloudflare AI failed: ${err.message}`);
 
       if (err instanceof GeminiError) {
         throw err;
       }
-      throw new GeminiError(`Gemini API request failed: ${err.message}`, 502, true);
+      throw new GeminiError(`Cloudflare AI request failed: ${err.message}`, 502, true);
     }
 
     clearTimeout(timeoutId);
-    timing.geminiEndAt = new Date();
-    timing.geminiDurationMs = Date.now() - timing.geminiStartAt;
-    log('GEMINI_RESPONSE', `Gemini response processed (${timing.geminiDurationMs}ms)`);
+    timing.cloudflareEndAt = new Date();
+    timing.cloudflareDurationMs = Date.now() - timing.cloudflareStartAt;
+    log('CLOUDFLARE_RESPONSE', `Cloudflare AI response processed (${timing.cloudflareDurationMs}ms)`);
 
     let validatedResult;
     try {
-      validatedResult = validateGeminiResponse(aiResult, topic);
-      log('VALIDATION', 'Gemini response validated successfully');
+      validatedResult = validateCloudflareResponse(aiResult, topic);
+      log('VALIDATION', 'Cloudflare AI response validated successfully');
     } catch (err) {
       log('VALIDATION_ERROR', `Response validation failed: ${err.message}`);
 
@@ -333,7 +333,7 @@ async function runGeneration(job, log) {
       tone: tone || 'Professional',
       topic,
       timing,
-      generationSource: 'gemini',
+      generationSource: 'cloudflare',
       success: true,
     };
   } catch (error) {
@@ -395,10 +395,10 @@ export const generateContent = async (req, res) => {
     }
 
     if (!isGeminiConfigured()) {
-      log('ERROR', 'Gemini API key is not configured');
+      log('ERROR', 'Cloudflare AI is not configured');
       return res.status(503).json({
         success: false,
-        generationSource: 'gemini',
+        generationSource: 'cloudflare',
         message: 'AI content generation is not configured. Please contact support.',
       });
     }
@@ -461,7 +461,7 @@ export const generateContent = async (req, res) => {
 
     res.status(500).json({
       success: false,
-      generationSource: 'gemini',
+      generationSource: 'cloudflare',
       message: 'AI content generation failed. Please try again.',
     });
   }
@@ -548,9 +548,6 @@ export const getContent = async (req, res) => {
 
     const sanitized = contentList.map((item) => {
       const obj = item.toObject();
-      if (obj.imageUrl && /pollinations/i.test(obj.imageUrl)) {
-        obj.imageUrl = '';
-      }
       return obj;
     });
 
@@ -572,10 +569,6 @@ export const getContentById = async (req, res) => {
     if (!content) return res.status(404).json({ message: 'Content not found' });
 
     const obj = content.toObject();
-    if (obj.imageUrl && /pollinations/i.test(obj.imageUrl)) {
-      obj.imageUrl = '';
-    }
-
     res.json(obj);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -609,10 +602,6 @@ export const updateContent = async (req, res) => {
     );
 
     const obj = updated.toObject();
-    if (obj.imageUrl && /pollinations/i.test(obj.imageUrl)) {
-      obj.imageUrl = '';
-    }
-
     res.json(obj);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -658,10 +647,6 @@ export const createContent = async (req, res) => {
     });
 
     const obj = created.toObject();
-    if (obj.imageUrl && /pollinations/i.test(obj.imageUrl)) {
-      obj.imageUrl = '';
-    }
-
     res.status(201).json(obj);
   } catch (error) {
     res.status(500).json({ message: error.message });
