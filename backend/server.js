@@ -4,6 +4,7 @@ import mongoose from 'mongoose';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import path from 'path';
+import crypto from 'crypto';
 
 import authRoutes from './routes/authRoutes.js';
 import competitorRoutes from './routes/competitorRoutes.js';
@@ -26,6 +27,17 @@ dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+
+// ==========================================
+// 0. REQUEST ID MIDDLEWARE
+// ==========================================
+
+app.use((req, res, next) => {
+  const requestId = req.headers['x-request-id'] || `req-${crypto.randomBytes(8).toString('hex')}`;
+  req.requestId = requestId;
+  res.setHeader('X-Request-ID', requestId);
+  next();
+});
 
 // ==========================================
 // 1. CORS CONFIGURATION

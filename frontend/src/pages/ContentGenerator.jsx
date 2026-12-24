@@ -71,9 +71,21 @@ export default function ContentGenerator() {
   const [imageQuota, setImageQuota] = useState(null);
   const [regenerating, setRegenerating] = useState(false);
 
+  // Async job polling state
+  const [jobId, setJobId] = useState(null);
+  const [jobStatus, setJobStatus] = useState(null);
+  const pollIntervalRef = useRef(null);
+  const requestIdRef = useRef(null);
+
   useEffect(() => {
     fetchConnectedAccounts();
     fetchImageQuota();
+
+    return () => {
+      if (pollIntervalRef.current) {
+        clearInterval(pollIntervalRef.current);
+      }
+    };
   }, []);
 
   const fetchConnectedAccounts = async () => {
@@ -105,12 +117,28 @@ export default function ContentGenerator() {
     setGenerationError(null);
     setImageError(null);
     setActiveVariation(0);
+    setJobId(null);
+    setJobStatus(null);
+
+    const requestId = `req-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    requestIdRef.current = requestId;
 
     try {
-      const { data } = await api.post("/content/generate", formData);
-      setGeneratedContent(data);
-      if (formData.includeImage) {
-        await handleGenerateImage({ regenerate: false, contentData: data });
+      const { data } = await api.post(
+        "/content/generate",
+        formData,
+        { headers: { "X-Request-ID": requestId } },
+      );
+
+      if (data.jobId) {
+        setJobId(data.jobId);
+        setJobStatus(data.status);
+        startJobPolling(data.jobId);
+      } else if (data.success && data._generationDurationMs !== undefined) {
+        setGeneratedContent(data);
+        if (formData.includeImage) {
+          await handleGenerateImage({ regenerate: false, contentData: data });
+        }
       }
     } catch (err) {
       const backendMsg = err.response?.data?.message;
@@ -123,9 +151,71 @@ export default function ContentGenerator() {
           backendMsg || "AI content generation failed. Please try again.",
         );
       }
-    } finally {
       setLoading(false);
       isGenerating.current = false;
+    }
+  };
+
+  const startJobPolling = (jobIdValue) => {
+    if (pollIntervalRef.current) {
+      clearInterval(pollIntervalRef.current);
+    }
+
+    pollJobStatus(jobIdValue);
+
+    pollIntervalRef.current = setInterval(() => {
+      pollJobStatus(jobIdValue);
+    }, 3000);
+  };
+
+  const pollJobStatus = async (jobIdValue) => {
+    try {
+      const { data } = await api.get(`/content/generate/job-status/${jobIdValue}`, {
+        headers: { "X-Request-ID": requestIdRef.current },
+      });
+
+      setJobStatus(data.status);
+
+      if (data.status === 'completed' && data.result) {
+        if (pollIntervalRef.current) {
+          clearInterval(pollIntervalRef.current);
+          pollIntervalRef.current = null;
+        }
+        setLoading(false);
+        setJobId(null);
+        setGeneratedContent(data.result);
+        if (formData.includeImage) {
+          await handleGenerateImage({ regenerate: false, contentData: data.result });
+        }
+      } else if (data.status === 'failed' || data.status === 'timeout') {
+        if (pollIntervalRef.current) {
+          clearInterval(pollIntervalRef.current);
+          pollIntervalRef.current = null;
+        }
+        setLoading(false);
+        setJobId(null);
+        isGenerating.current = false;
+
+        let userMessage = 'Content generation failed. Please try again.';
+        if (data.error) {
+          if (data.error.statusCode === 401 || data.error.statusCode === 403) {
+            userMessage = 'AI service authentication failed. Please contact support.';
+          } else if (data.error.statusCode === 429) {
+            userMessage = 'AI service rate limit exceeded. Please try again later.';
+          } else if (data.error.statusCode === 503) {
+            userMessage = 'AI service is temporarily unavailable. Please try again later.';
+          } else if (data.error.statusCode === 504 || data.status === 'timeout') {
+            userMessage = 'AI content generation timed out. Please try again.';
+          } else if (data.error.statusCode === 502) {
+            userMessage = 'AI content generation failed. Please try again.';
+          } else {
+            userMessage = data.error.message || userMessage;
+          }
+        }
+        setGenerationError(userMessage);
+      }
+    } catch (err) {
+      console.error('Job polling error:', err);
     }
   };
 
@@ -539,10 +629,15 @@ export default function ContentGenerator() {
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || isGenerating.current}
               className="gradient-brand w-full py-3.5 rounded-lg text-white font-medium transition disabled:opacity-70 flex items-center justify-center gap-2 hover:opacity-95 shadow-lg"
             >
-              {loading ? (
+              {jobId && !generatedContent ? (
+                <>
+                  <Loader2 size={16} className="animate-spin" />
+                  {jobStatus === 'processing' ? 'Generating content...' : 'Queued...'}
+                </>
+              ) : loading ? (
                 <>
                   <Loader2 size={16} className="animate-spin" />
                   Creating please wait...

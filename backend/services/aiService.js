@@ -3,18 +3,23 @@ import axios from "axios";
 const GEMINI_API_URL =
   "https://generativelanguage.googleapis.com/v1beta/models";
 
+export const DEFAULT_GEMINI_MODEL = "gemini-1.5-flash";
+export const DEFAULT_GEMINI_TIMEOUT_MS = 45000;
+export const MAX_RETRIES = 2;
+
 export class GeminiError extends Error {
-  constructor(message, statusCode, retryable = false) {
+  constructor(message, statusCode, retryable = false, details = null) {
     super(message);
     this.name = "GeminiError";
     this.statusCode = statusCode;
     this.retryable = retryable;
+    this.details = details;
   }
 }
 
 export function isGeminiConfigured() {
   const apiKey = process.env.GEMINI_API_KEY;
-  return Boolean(apiKey && apiKey !== "your_gemini_api_key_here");
+  return Boolean(apiKey && apiKey !== "your_gemini_api_key_here" && apiKey.trim().length > 0);
 }
 
 export function buildGeminiGenerationConfig(model, options = {}) {
@@ -28,6 +33,10 @@ export function buildGeminiGenerationConfig(model, options = {}) {
   }
 
   return generationConfig;
+}
+
+export function isPermanentGeminiError(statusCode) {
+  return statusCode === 400 || statusCode === 401 || statusCode === 403;
 }
 
 function parseJsonResponse(text) {
@@ -69,21 +78,29 @@ function parseJsonResponse(text) {
 }
 
 export async function callGemini(messages, options = {}) {
-  const { signal, retries = 2, timeout = options.timeout || 60000 } = options;
+  const requestId = options.requestId || `gemini-${Date.now()}`;
+  const {
+    signal,
+    retries = MAX_RETRIES,
+    timeout = options.timeout || DEFAULT_GEMINI_TIMEOUT_MS,
+  } = options;
 
   if (!isGeminiConfigured()) {
-    throw new GeminiError(
+    const err = new GeminiError(
       "Gemini API key is not configured on the backend.",
       401,
       false,
+      { requestId },
     );
+    console.error(`[AI][${requestId}] ${err.message}`);
+    throw err;
   }
 
- const configuredModel =
-  options.model ||
-  process.env.GEMINI_MODEL ||
-  "gemini-3.8-flash";
- const model = configuredModel;
+  const configuredModel =
+    options.model ||
+    process.env.GEMINI_MODEL ||
+    DEFAULT_GEMINI_MODEL;
+  const model = configuredModel;
   const systemInstruction = messages
     .filter((message) => message.role === "system")
     .map((message) => message.content)
@@ -111,89 +128,129 @@ export async function callGemini(messages, options = {}) {
     signal,
   };
 
+  console.log(`[AI][${requestId}] Gemini request start | model=${model} | timeout=${timeout}ms`);
+
+  const geminiStartTime = Date.now();
   let lastError = null;
 
   for (let attempt = 0; attempt <= retries; attempt++) {
     if (signal?.aborted) {
-      throw new GeminiError("Request was cancelled.", 504, false);
+      const err = new GeminiError("Request was cancelled.", 504, false, { requestId, attempt });
+      console.error(`[AI][${requestId}] Request cancelled | attempt=${attempt}`);
+      throw err;
     }
 
     try {
+      const attemptStart = Date.now();
       const response = await axios.post(endpoint, request, requestOptions);
+      const geminiDuration = Date.now() - geminiStartTime;
+      const attemptDuration = Date.now() - attemptStart;
+
       const text =
         response.data.candidates?.[0]?.content?.parts
           ?.map((part) => part.text || "")
           .join("") || null;
 
       if (!text) {
-        throw new GeminiError("Gemini returned an empty response.", 502, true);
+        const err = new GeminiError("Gemini returned an empty response.", 502, true, { requestId, attempt, geminiDuration });
+        console.error(`[AI][${requestId}] Empty response | duration=${geminiDuration}ms | attempt=${attempt}`);
+        lastError = err;
+        if (attempt < retries) {
+          const delay = Math.min(1000 * Math.pow(2, attempt), 10000);
+          await new Promise((resolve) => setTimeout(resolve, delay));
+          continue;
+        }
+        throw err;
       }
 
+      console.log(`[AI][${requestId}] Gemini response received | duration=${geminiDuration}ms | attempt=${attempt} | textLength=${text.length}`);
       return text;
     } catch (error) {
       lastError = error;
 
       if (signal?.aborted) {
-        throw new GeminiError("Request was cancelled.", 504, false);
+        const err = new GeminiError("Request was cancelled.", 504, false, { requestId, attempt });
+        console.error(`[AI][${requestId}] Request cancelled in catch | attempt=${attempt}`);
+        throw err;
       }
 
       if (axios.isAxiosError(error)) {
         const status = error.response?.status;
         const details = error.response?.data?.error?.message || error.message;
+        const attemptDuration = Date.now() - attemptStart;
+
+        if (isPermanentGeminiError(status)) {
+          const err = new GeminiError(
+            `Gemini API authentication or invalid request failed: ${details}`,
+            status,
+            false,
+            { requestId, attempt, statusCode: status, details },
+          );
+          console.error(`[AI][${requestId}] Permanent Gemini error | status=${status} | attempt=${attempt} | details=${details}`);
+          throw err;
+        }
 
         if (status === 429) {
           if (attempt < retries) {
-            const delay = Math.min(1000 * (attempt + 1), 5000);
+            const delay = Math.min(1000 * Math.pow(2, attempt), 10000);
+            console.warn(`[AI][${requestId}] Rate limited (429) | retrying in ${delay}ms | attempt=${attempt} | duration=${attemptDuration}ms`);
             await new Promise((resolve) => setTimeout(resolve, delay));
             continue;
           }
-          throw new GeminiError(
+          const err = new GeminiError(
             "Gemini API rate limit or quota exceeded.",
             status,
             true,
+            { requestId, attempt, statusCode: status, details },
           );
-        }
-
-        if (status === 401 || status === 403) {
-          throw new GeminiError(
-            "Gemini API authentication failed. Check API key.",
-            status,
-            false,
-          );
+          console.error(`[AI][${requestId}] Rate limit exhausted | status=${status} | attempts=${attempt + 1}`);
+          throw err;
         }
 
         if (status >= 500) {
           if (attempt < retries) {
-            const delay = Math.min(1000 * (attempt + 1), 5000);
+            const delay = Math.min(1000 * Math.pow(2, attempt), 10000);
+            console.warn(`[AI][${requestId}] Server error (${status}) | retrying in ${delay}ms | attempt=${attempt} | duration=${attemptDuration}ms`);
             await new Promise((resolve) => setTimeout(resolve, delay));
             continue;
           }
-          throw new GeminiError(
+          const err = new GeminiError(
             "Gemini service is temporarily unavailable.",
             503,
             true,
+            { requestId, attempt, statusCode: status, details },
           );
+          console.error(`[AI][${requestId}] Server error exhausted | status=${status} | attempts=${attempt + 1}`);
+          throw err;
         }
 
         if (
           error.code === "ECONNABORTED" ||
           error.message === "Network Error"
         ) {
-          throw new GeminiError("Gemini API request timed out.", 504, true);
+          const err = new GeminiError("Gemini API request timed out.", 504, true, { requestId, attempt, code: error.code });
+          console.error(`[AI][${requestId}] Request timed out | code=${error.code} | attempt=${attempt} | duration=${attemptDuration}ms`);
+          throw err;
         }
 
-        throw new GeminiError(
+        const err = new GeminiError(
           `Gemini API error: ${details}`,
           status || 502,
           true,
+          { requestId, attempt, statusCode: status, details },
         );
+        console.error(`[AI][${requestId}] Gemini API error | status=${status || 502} | attempt=${attempt} | details=${details}`);
+        throw err;
       }
 
+      console.error(`[AI][${requestId}] Non-Axios error | attempt=${attempt} | message=${error.message}`);
       throw error;
     }
   }
 
-  throw lastError || new GeminiError("Gemini API request failed.", 502, true);
+  const totalGeminiDuration = Date.now() - geminiStartTime;
+  console.error(`[AI][${requestId}] All retries exhausted | totalDuration=${totalGeminiDuration}ms`);
+  throw lastError || new GeminiError("Gemini API request failed.", 502, true, { requestId });
 }
 
 export async function analyzeCompetitorContent(posts, competitorName) {
@@ -357,7 +414,7 @@ Return ONLY valid JSON, no markdown, no commentary:
       },
       { role: "user", content: prompt },
     ],
-    { temperature: 0.85, max_tokens: 3000 },
+    { requestId: options.requestId, temperature: 0.85, max_tokens: 3000, timeout: options.timeout || DEFAULT_GEMINI_TIMEOUT_MS },
   );
 
   const parsed = parseJsonResponse(result);
@@ -691,7 +748,7 @@ Rules:
       },
       { role: "user", content: prompt },
     ],
-    { temperature: 0.4, max_tokens: 180, timeout: 8000 },
+    { requestId: options.requestId, temperature: 0.4, max_tokens: 180, timeout: 8000 },
   );
 
   if (!result || typeof result !== "string") return null;

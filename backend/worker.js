@@ -6,10 +6,14 @@ import Post from './models/Post.js';
 import { createNotification } from './services/notificationService.js';
 import UserSubscription from './models/UserSubscription.js';
 import User from './models/User.js';
+import ContentGenerationJob from './models/ContentGenerationJob.js';
+import { runGeneration, IN_FLIGHT_JOBS } from './controllers/contentController.js';
 
 const CHECK_INTERVAL = 60 * 1000; // Check every 1 minute
 const COMPETITOR_REFRESH_INTERVAL = 6 * 60 * 60 * 1000; // Refresh competitor data every 6 hours
 const SUBSCRIPTION_EXPIRY_CHECK_INTERVAL = 60 * 60 * 1000; // Check expired subscriptions every hour
+const GENERATION_JOB_INTERVAL = 5 * 1000; // Check for pending generation jobs every 5 seconds
+const JOB_PROCESSING_TIMEOUT_MS = 45 * 1000; // Max time for a generation job
 
 export const startWorker = () => {
   console.log('--- GrowVix Background Worker Started ---');
@@ -37,6 +41,14 @@ export const startWorker = () => {
       console.error('[Subscription Expiry Error]:', error.message);
     }
   }, SUBSCRIPTION_EXPIRY_CHECK_INTERVAL);
+
+  setInterval(async () => {
+    try {
+      await processGenerationJobs();
+    } catch (error) {
+      console.error('[Generation Job Error]:', error.message);
+    }
+  }, GENERATION_JOB_INTERVAL);
 };
 
 async function processDuePosts() {
@@ -187,6 +199,82 @@ async function checkExpiredSubscriptions() {
       }
     } catch (error) {
       console.error(`[Worker] Failed to expire subscription ${sub._id}:`, error.message);
+    }
+  }
+}
+
+async function processGenerationJobs() {
+  const pendingJobs = await ContentGenerationJob.find({
+    status: 'pending',
+  }).sort({ createdAt: 1 }).limit(5);
+
+  if (pendingJobs.length === 0) return;
+
+  console.log(`[Worker] Found ${pendingJobs.length} pending generation job(s).`);
+
+  for (const job of pendingJobs) {
+    const inFlightKey = `generate:${job.userId}`;
+    if (IN_FLIGHT_JOBS.has(inFlightKey)) {
+      continue;
+    }
+
+    try {
+      job.status = 'processing';
+      job.retryCount += 1;
+      await job.save();
+
+      IN_FLIGHT_JOBS.set(inFlightKey, job);
+
+      const result = await runGeneration(job, {
+        log: (stage, message) => {
+          console.log(`[Content][${job.jobId}][${stage}] ${message}`);
+        },
+      });
+
+      job.status = 'completed';
+      job.result = result;
+      job.timing.completedAt = new Date();
+      if (job.timing && result.timing) {
+        job.timing.geminiDurationMs = result.timing.geminiDurationMs;
+        job.timing.dbDurationMs = result.timing.dbDurationMs;
+        job.timing.totalDurationMs = result.timing.totalDurationMs;
+      }
+      await job.save();
+
+      console.log(`[Worker] Generation job ${job.jobId} completed successfully.`);
+    } catch (error) {
+      console.error(`[Worker] Generation job ${job.jobId} failed:`, error.message);
+
+      job.status = error.statusCode === 504 ? 'timeout' : 'failed';
+      job.error = {
+        message: error.message,
+        statusCode: error.statusCode || 500,
+        generationSource: 'gemini',
+        retryable: error.retryable !== false,
+      };
+      job.timing.completedAt = new Date();
+      await job.save();
+
+      if (error.retryable !== false && job.retryCount < job.maxRetries) {
+        job.status = 'pending';
+        await job.save();
+        console.warn(`[Worker] Generation job ${job.jobId} will be retried (attempt ${job.retryCount}/${job.maxRetries})`);
+      } else {
+        try {
+          await createNotification({
+            userId: job.userId,
+            title: 'Content Generation Failed',
+            message: `Your content generation failed: ${error.message}`,
+            type: 'content_generation_failed',
+            link: '/content-generator',
+            metadata: { jobId: job.jobId, error: error.message },
+          });
+        } catch (notifErr) {
+          console.error('[Worker] Failed to create failure notification:', notifErr.message);
+        }
+      }
+    } finally {
+      IN_FLIGHT_JOBS.delete(inFlightKey);
     }
   }
 }

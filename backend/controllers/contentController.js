@@ -2,7 +2,8 @@ import Content from '../models/Content.js';
 import Competitor from '../models/Competitor.js';
 import Post from '../models/Post.js';
 import BusinessProfile from '../models/BusinessProfile.js';
-import { generateContentWithAI, generateContentIdeas, generateContentCalendar, isGeminiConfigured, GeminiError } from '../services/aiService.js';
+import ContentGenerationJob from '../models/ContentGenerationJob.js';
+import { generateContentWithAI, generateContentIdeas, generateContentCalendar, isGeminiConfigured, GeminiError, DEFAULT_GEMINI_TIMEOUT_MS } from '../services/aiService.js';
 import { createNotification } from '../services/notificationService.js';
 import { checkLimit, incrementUsage } from '../middleware/subscriptionMiddleware.js';
 
@@ -13,6 +14,8 @@ const TOPIC_STRIP_PATTERNS = [
   /\s+in a way that\b.*$/i,
   /[.!?]+$/,
 ];
+
+const IN_FLIGHT_JOBS = new Map();
 
 export function extractContentSubject(request) {
   let cleaned = request.trim();
@@ -53,8 +56,8 @@ function validateGeminiResponse(parsed, topic) {
     if (captionLower.includes('here\'s a practical idea about') ||
         captionLower.includes('here is a practical idea about') ||
         captionLower.includes('before choosing or trying something related to') ||
-        captionLower.includes('what\'s your experience with') &&
-        captionLower.includes(topicLower.split(' ').slice(0, 3).join(' '))) {
+        (captionLower.includes('what\'s your experience with') &&
+         captionLower.includes(topicLower.split(' ').slice(0, 3).join(' ')))) {
       continue;
     }
 
@@ -120,28 +123,248 @@ function buildImagePrompt(aiImagePrompt, topic, platform) {
   return `A clear, realistic visual scene directly depicting ${topic}. ${framing}, professional commercial photography, balanced natural lighting, clean background, sharp focus, no text overlays, no watermark.`;
 }
 
-export const generateContent = async (req, res) => {
+function makeLog(jobId, requestId) {
   const startTime = Date.now();
   const logs = [];
 
+  const log = (stage, message, extraMs = null) => {
+    const elapsed = Date.now() - startTime;
+    const entry = `[Content][${jobId}][${stage}] ${message} (+${elapsed}ms)`;
+    logs.push(entry);
+    console.log(entry);
+    return { elapsed, entry };
+  };
+
+  log.getStartTime = () => startTime;
+  log.getLogs = () => logs;
+  return log;
+}
+
+async function loadUserContext(userId, log) {
+  const contextStart = Date.now();
+  let competitorInsights = null;
+  let businessProfile = null;
+
+  try {
+    [competitorInsights, businessProfile] = await Promise.all([
+      (async () => {
+        try {
+          const competitors = await Competitor.find({ userId });
+          if (competitors.length > 0) {
+            const compIds = competitors.map((c) => c._id);
+            const recentPosts = await Post.find({ competitorId: { $in: compIds } }).sort({ postDate: -1 }).limit(10);
+            if (recentPosts.length > 0) {
+              return {
+                averageEngagement: recentPosts.reduce((s, p) => s + p.engagementRate, 0) / recentPosts.length,
+                topContentTypes: [...new Set(recentPosts.map((p) => p.contentType))],
+                topCategories: [...new Set(recentPosts.map((p) => p.contentCategory))],
+                themes: recentPosts.slice(0, 5).map((p) => (p.caption || '').substring(0, 80)),
+              };
+            }
+          }
+        } catch (err) {
+          console.error('[Content] Competitor context error:', err.message);
+        }
+        return null;
+      })(),
+      (async () => {
+        try {
+          return await BusinessProfile.findOne({ userId });
+        } catch (err) {
+          console.error('[Content] Business profile error:', err.message);
+          return null;
+        }
+      })(),
+    ]);
+  } catch (err) {
+    console.error('[Content] Context loading error:', err.message);
+  }
+
+  const contextDuration = Date.now() - contextStart;
+  log('CONTEXT', `Competitor insights and business profile loaded (${contextDuration}ms)`);
+  return { competitorInsights, businessProfile, contextDurationMs: contextDuration };
+}
+
+async function saveContentToDb(userId, platform, topic, tone, objective, normalizedVariations, engagementScore, log, timing) {
+  const dbStart = Date.now();
+  timing.dbStartAt = new Date();
+
+  const newContent = await Content.create({
+    userId,
+    platform,
+    caption: normalizedVariations[0]?.caption || '',
+    hashtags: normalizeHashtags(normalizedVariations[0]?.hashtags?.length ? normalizedVariations[0].hashtags : []),
+    imageUrl: '',
+    contentType: 'post',
+    objective,
+    tone,
+    topic,
+    variations: normalizedVariations,
+    engagementScore: engagementScore || {
+      overall: 70, hook: 70, value: 70, clarity: 70, emotionalAppeal: 70, cta: 70, audienceRelevance: 70, explanation: 'AI-generated engagement score.',
+    },
+    status: 'draft',
+  });
+
+  const dbDuration = Date.now() - dbStart;
+  timing.dbEndAt = new Date();
+  timing.dbDurationMs = dbDuration;
+  log('DB_SAVE', `Content saved to database (${dbDuration}ms)`, dbDuration);
+
+  return newContent;
+}
+
+async function runGeneration(job, log) {
+  const {
+    userId,
+    request: { topic, platform, tone, audience, objective, includeImage, imageStyle, imageFormat },
+    requestId,
+  } = job;
+
+  const timing = {};
+  const startTime = Date.now();
+
+  try {
+    log('START', 'Generation job started');
+
+    if (!isGeminiConfigured()) {
+      log('ERROR', 'Gemini API key is not configured');
+      throw new GeminiError('AI content generation is not configured. Please contact support.', 401, false);
+    }
+
+    const { competitorInsights, businessProfile, contextDurationMs } = await loadUserContext(userId, log);
+
+    log('GEMINI_START', 'Sending request to Gemini API');
+    timing.geminiStartAt = new Date();
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), DEFAULT_GEMINI_TIMEOUT_MS);
+
+    let aiResult;
+    try {
+      aiResult = await generateContentWithAI({
+        topic,
+        platform,
+        tone: tone || 'Professional',
+        audience,
+        objective: objective || 'engagement',
+        competitorInsights,
+        businessProfile,
+        requestId,
+      }, {
+        signal: controller.signal,
+        requestId,
+        timeout: DEFAULT_GEMINI_TIMEOUT_MS,
+      });
+      log('GEMINI_RESPONSE', 'Gemini API response received');
+    } catch (err) {
+      clearTimeout(timeoutId);
+      timing.geminiEndAt = new Date();
+      timing.geminiDurationMs = Date.now() - timing.geminiStartAt;
+
+      log('GEMINI_ERROR', `Gemini API failed: ${err.message}`);
+
+      if (err instanceof GeminiError) {
+        throw err;
+      }
+      throw new GeminiError(`Gemini API request failed: ${err.message}`, 502, true);
+    }
+
+    clearTimeout(timeoutId);
+    timing.geminiEndAt = new Date();
+    timing.geminiDurationMs = Date.now() - timing.geminiStartAt;
+    log('GEMINI_RESPONSE', `Gemini response processed (${timing.geminiDurationMs}ms)`);
+
+    let validatedResult;
+    try {
+      validatedResult = validateGeminiResponse(aiResult, topic);
+      log('VALIDATION', 'Gemini response validated successfully');
+    } catch (err) {
+      log('VALIDATION_ERROR', `Response validation failed: ${err.message}`);
+
+      if (err instanceof GeminiError) {
+        throw err;
+      }
+      throw new GeminiError('AI content generation returned invalid content.', 502, true);
+    }
+
+    const { variations, engagementScore } = validatedResult;
+
+    const normalizedVariations = variations.map((variation) => ({
+      ...variation,
+      hashtags: normalizeHashtags(variation.hashtags),
+      imagePrompt: buildImagePrompt(variation.imagePrompt, topic, platform),
+    }));
+
+    const newContent = await saveContentToDb(userId, platform, topic, tone || 'Professional', objective || 'engagement', normalizedVariations, engagementScore, log, timing);
+
+    try {
+      await incrementUsage(userId, 'aiContentGenerations');
+    } catch (incErr) {
+      console.error('[Content] Usage increment error:', incErr.message);
+    }
+
+    try {
+      await createNotification({
+        userId,
+        title: 'Content Generated',
+        message: `Your ${platform} content about "${topic}" has been generated successfully.`,
+        type: 'content_generation_success',
+        link: '/content-generator',
+        metadata: { contentId: newContent._id.toString(), platform, topic },
+      });
+    } catch (notifErr) {
+      console.error('[Content] Notification error:', notifErr.message);
+    }
+
+    const totalDuration = Date.now() - startTime;
+    timing.totalDurationMs = totalDuration;
+    log('COMPLETE', `Total generation duration: ${totalDuration}ms`);
+
+    return {
+      contentId: newContent._id,
+      variations: normalizedVariations,
+      engagementScore,
+      caption: normalizedVariations[0]?.caption || '',
+      hashtags: normalizeHashtags(normalizedVariations[0]?.hashtags?.length ? normalizedVariations[0].hashtags : []),
+      imagePrompt: normalizedVariations[0]?.imagePrompt || '',
+      platform,
+      objective: objective || 'engagement',
+      tone: tone || 'Professional',
+      topic,
+      timing,
+      generationSource: 'gemini',
+      success: true,
+    };
+  } catch (error) {
+    const totalDuration = Date.now() - startTime;
+    timing.totalDurationMs = totalDuration;
+    log('ERROR', `Generation failed: ${error.message} (${totalDuration}ms)`);
+    throw error;
+  }
+}
+
+export const generateContent = async (req, res) => {
+  const requestId = req.requestId || `req-${Date.now()}`;
+  const startTime = Date.now();
+
   const log = (stage, message) => {
     const elapsed = Date.now() - startTime;
-    const entry = `[Content][${stage}] ${message} (+${elapsed}ms)`;
-    logs.push(entry);
+    const entry = `[Content][${requestId}][${stage}] ${message} (+${elapsed}ms)`;
     console.log(entry);
   };
 
   try {
     log('START', 'Content generation request received');
 
-    const { topic: requestedTopic, audience, tone, platform, includeImage, objective } = req.body;
+    const { topic: requestedTopic, audience, tone, platform, includeImage, objective, imageStyle, imageFormat } = req.body;
 
     if (typeof requestedTopic !== 'string' || !requestedTopic.trim()) {
       return res.status(400).json({ success: false, message: 'Please provide a topic.' });
     }
 
     if (requestedTopic.length > MAX_TOPIC_LENGTH) {
-      return res.status(400).json({ success: false, message: 'Topic is too long. Maximum 500 characters.' });
+      return res.status(400).json({ success: false, message: 'Topic is too long. Maximum 5000 characters.' });
     }
 
     if (typeof platform !== 'string' || !['instagram', 'linkedin', 'facebook'].includes(platform)) {
@@ -180,196 +403,56 @@ export const generateContent = async (req, res) => {
       });
     }
 
-    let competitorInsights = null;
-    let businessProfile = null;
+    const userId = req.user.id;
+    const inFlightKey = `generate:${userId}`;
 
-    try {
-      [competitorInsights, businessProfile] = await Promise.all([
-        (async () => {
-          try {
-            const competitors = await Competitor.find({ userId: req.user.id });
-            if (competitors.length > 0) {
-              const compIds = competitors.map((c) => c._id);
-              const recentPosts = await Post.find({ competitorId: { $in: compIds } }).sort({ postDate: -1 }).limit(10);
-              if (recentPosts.length > 0) {
-                return {
-                  averageEngagement: recentPosts.reduce((s, p) => s + p.engagementRate, 0) / recentPosts.length,
-                  topContentTypes: [...new Set(recentPosts.map((p) => p.contentType))],
-                  topCategories: [...new Set(recentPosts.map((p) => p.contentCategory))],
-                  themes: recentPosts.slice(0, 5).map((p) => (p.caption || '').substring(0, 80)),
-                };
-              }
-            }
-          } catch (err) {
-            console.error('[Content] Competitor context error:', err.message);
-          }
-          return null;
-        })(),
-        (async () => {
-          try {
-            return await BusinessProfile.findOne({ userId: req.user.id });
-          } catch (err) {
-            console.error('[Content] Business profile error:', err.message);
-            return null;
-          }
-        })(),
-      ]);
-    } catch (err) {
-      console.error('[Content] Context loading error:', err.message);
+    if (IN_FLIGHT_JOBS.has(inFlightKey)) {
+      const existingJob = IN_FLIGHT_JOBS.get(inFlightKey);
+      log('DUPLICATE', `Duplicate request detected, returning existing job: ${existingJob.jobId}`);
+      return res.status(202).json({
+        success: false,
+        message: 'A content generation request is already in progress for this user.',
+        jobId: existingJob.jobId,
+        status: existingJob.status,
+        duplicate: true,
+      });
     }
 
-    log('CONTEXT', 'Competitor insights and business profile loaded');
+    const jobId = `job-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 60000);
-
-    let aiResult = null;
-    let generationError = null;
-
-    try {
-      log('GEMINI_START', 'Sending request to Gemini API');
-      aiResult = await generateContentWithAI({
+    const job = await ContentGenerationJob.create({
+      userId,
+      jobId,
+      status: 'pending',
+      request: {
         topic,
         platform,
         tone: tone || 'Professional',
         audience,
         objective: objective || 'engagement',
-        competitorInsights,
-        businessProfile,
-      }, { signal: controller.signal });
-      log('GEMINI_RESPONSE', 'Gemini API response received');
-    } catch (err) {
-      clearTimeout(timeoutId);
-      generationError = err;
-      log('GEMINI_ERROR', `Gemini API failed: ${err.message}`);
-
-      if (err instanceof GeminiError) {
-        let statusCode = 502;
-        let userMessage = 'AI content generation is temporarily unavailable. Please try again.';
-
-        if (err.statusCode === 401 || err.statusCode === 403) {
-          statusCode = 503;
-          userMessage = 'AI service authentication failed. Please contact support.';
-        } else if (err.statusCode === 429) {
-          statusCode = 429;
-          userMessage = 'AI service rate limit exceeded. Please try again later.';
-        } else if (err.statusCode === 503) {
-          statusCode = 503;
-          userMessage = 'AI service is temporarily unavailable. Please try again later.';
-        } else if (err.statusCode === 504) {
-          statusCode = 504;
-          userMessage = 'AI content generation timed out. Please try again.';
-        } else if (err.statusCode === 502) {
-          statusCode = 502;
-          userMessage = 'AI content generation failed. Please try again.';
-        }
-
-        return res.status(statusCode).json({
-          success: false,
-          generationSource: 'gemini',
-          message: userMessage,
-        });
-      }
-
-      return res.status(500).json({
-        success: false,
-        generationSource: 'gemini',
-        message: 'AI content generation failed. Please try again.',
-      });
-    }
-
-    clearTimeout(timeoutId);
-
-    let validatedResult;
-    try {
-      validatedResult = validateGeminiResponse(aiResult, topic);
-      log('VALIDATION', 'Gemini response validated successfully');
-    } catch (err) {
-      log('VALIDATION_ERROR', `Response validation failed: ${err.message}`);
-
-      if (err instanceof GeminiError) {
-        let statusCode = 502;
-        let userMessage = 'AI content generation failed. Please try again.';
-
-        if (err.statusCode === 429) {
-          statusCode = 429;
-          userMessage = 'AI service rate limit exceeded. Please try again later.';
-        } else if (err.statusCode === 503) {
-          statusCode = 503;
-          userMessage = 'AI service is temporarily unavailable. Please try again later.';
-        }
-
-        return res.status(statusCode).json({
-          success: false,
-          generationSource: 'gemini',
-          message: userMessage,
-        });
-      }
-
-      return res.status(502).json({
-        success: false,
-        generationSource: 'gemini',
-        message: 'AI content generation returned invalid content. Please try again.',
-      });
-    }
-
-    const { variations, engagementScore } = validatedResult;
-
-    const normalizedVariations = variations.map((variation) => ({
-      ...variation,
-      hashtags: normalizeHashtags(variation.hashtags),
-      imagePrompt: buildImagePrompt(variation.imagePrompt, topic, platform),
-    }));
-
-    const selectedVariation = normalizedVariations[0];
-
-    log('DB_START', 'Saving content to database');
-
-    const newContent = await Content.create({
-      userId: req.user.id,
-      platform,
-      caption: selectedVariation.caption,
-      hashtags: normalizeHashtags(selectedVariation.hashtags?.length ? selectedVariation.hashtags : []),
-      imageUrl: '',
-      contentType: 'post',
-      objective: objective || 'engagement',
-      tone: tone || 'Professional',
-      topic,
-      variations: normalizedVariations,
-      engagementScore: engagementScore || {
-        overall: 70, hook: 70, value: 70, clarity: 70, emotionalAppeal: 70, cta: 70, audienceRelevance: 70, explanation: 'AI-generated engagement score.',
+        includeImage: includeImage || false,
+        imageStyle,
+        imageFormat,
       },
-      status: 'draft',
+      requestId,
+      timing: {
+        startedAt: new Date(),
+      },
+      maxRetries: 2,
+      retryCount: 0,
     });
 
-    log('DB_SAVE', 'Content saved to database');
-
-    try {
-      await incrementUsage(req.user.id, 'aiContentGenerations');
-    } catch (incErr) {
-      console.error('[Content] Usage increment error:', incErr.message);
-    }
-
-    try {
-      await createNotification({
-        userId: req.user.id,
-        title: 'Content Generated',
-        message: `Your ${platform} content about "${topic}" has been generated successfully.`,
-        type: 'content_generation_success',
-        link: '/content-generator',
-        metadata: { contentId: newContent._id.toString(), platform, topic },
-      });
-    } catch (notifErr) {
-      console.error('[Content] Notification error:', notifErr.message);
-    }
+    IN_FLIGHT_JOBS.set(inFlightKey, job);
 
     const totalDuration = Date.now() - startTime;
-    log('COMPLETE', `Total generation duration: ${totalDuration}ms`);
+    log('JOB_CREATED', `Job created and queued (${totalDuration}ms)`);
 
-    res.status(201).json({
-      ...newContent.toObject(),
-      generationSource: 'gemini',
+    return res.status(202).json({
       success: true,
+      message: 'Content generation job created. Poll job status for results.',
+      jobId,
+      status: 'pending',
+      requestId,
       _generationDurationMs: totalDuration,
     });
   } catch (error) {
@@ -380,6 +463,50 @@ export const generateContent = async (req, res) => {
       success: false,
       generationSource: 'gemini',
       message: 'AI content generation failed. Please try again.',
+    });
+  }
+};
+
+export const getJobStatus = async (req, res) => {
+  const { jobId } = req.params;
+  const requestId = req.requestId || `req-${Date.now()}`;
+
+  try {
+    const job = await ContentGenerationJob.findOne({ jobId, userId: req.user.id });
+
+    if (!job) {
+      return res.status(404).json({
+        success: false,
+        message: 'Generation job not found.',
+      });
+    }
+
+    const response = {
+      success: true,
+      jobId: job.jobId,
+      status: job.status,
+      requestId,
+      createdAt: job.createdAt,
+      updatedAt: job.updatedAt,
+      retryCount: job.retryCount,
+      maxRetries: job.maxRetries,
+    };
+
+    if (job.status === 'completed' && job.result) {
+      response.result = job.result;
+      response.timing = job.timing;
+    }
+
+    if (job.status === 'failed' || job.status === 'timeout') {
+      response.error = job.error;
+    }
+
+    res.json(response);
+  } catch (error) {
+    console.error('[Content] Job status error:', error.message);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to fetch job status.',
     });
   }
 };
@@ -668,3 +795,5 @@ export const getContentCalendar = async (req, res) => {
     res.status(500).json({ message: error.message });
   }
 };
+
+export { runGeneration, IN_FLIGHT_JOBS };
