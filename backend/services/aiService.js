@@ -1,11 +1,12 @@
-import axios from 'axios';
+import axios from "axios";
 
-const GEMINI_API_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
+const GEMINI_API_URL =
+  "https://generativelanguage.googleapis.com/v1beta/models";
 
 export class GeminiError extends Error {
   constructor(message, statusCode, retryable = false) {
     super(message);
-    this.name = 'GeminiError';
+    this.name = "GeminiError";
     this.statusCode = statusCode;
     this.retryable = retryable;
   }
@@ -13,7 +14,7 @@ export class GeminiError extends Error {
 
 export function isGeminiConfigured() {
   const apiKey = process.env.GEMINI_API_KEY;
-  return Boolean(apiKey && apiKey !== 'your_gemini_api_key_here');
+  return Boolean(apiKey && apiKey !== "your_gemini_api_key_here");
 }
 
 export function buildGeminiGenerationConfig(model, options = {}) {
@@ -30,21 +31,24 @@ export function buildGeminiGenerationConfig(model, options = {}) {
 }
 
 function parseJsonResponse(text) {
-  if (typeof text !== 'string' || !text.trim()) return null;
+  if (typeof text !== "string" || !text.trim()) return null;
 
   const withoutFence = text
     .trim()
-    .replace(/^```(?:json)?\s*/i, '')
-    .replace(/\s*```$/, '')
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/, "")
     .trim();
 
   const candidates = [withoutFence];
-  const firstObject = withoutFence.indexOf('{');
-  const firstArray = withoutFence.indexOf('[');
-  const starts = [firstObject, firstArray].filter(index => index >= 0);
+  const firstObject = withoutFence.indexOf("{");
+  const firstArray = withoutFence.indexOf("[");
+  const starts = [firstObject, firstArray].filter((index) => index >= 0);
   if (starts.length > 0) {
     const start = Math.min(...starts);
-    const end = Math.max(withoutFence.lastIndexOf('}'), withoutFence.lastIndexOf(']'));
+    const end = Math.max(
+      withoutFence.lastIndexOf("}"),
+      withoutFence.lastIndexOf("]"),
+    );
     if (end > start) candidates.push(withoutFence.slice(start, end + 1));
   }
 
@@ -65,26 +69,30 @@ function parseJsonResponse(text) {
 }
 
 export async function callGemini(messages, options = {}) {
-  const {
-    signal,
-    retries = 2,
-    timeout = options.timeout || 60000,
-  } = options;
+  const { signal, retries = 2, timeout = options.timeout || 60000 } = options;
 
   if (!isGeminiConfigured()) {
-    throw new GeminiError('Gemini API key is not configured on the backend.', 401, false);
+    throw new GeminiError(
+      "Gemini API key is not configured on the backend.",
+      401,
+      false,
+    );
   }
 
-  const configuredModel = options.model || process.env.GEMINI_MODEL || 'gemini-3.6-flash';
-  const model = configuredModel === 'gemini-2.5-flash' ? 'gemini-3.6-flash' : configuredModel;
+  const configuredModel =
+    options.model || process.env.GEMINI_MODEL || "gemini-3.6-flash";
+  const model =
+    configuredModel === "gemini-2.5-flash"
+      ? "gemini-2.5-flash"
+      : configuredModel;
   const systemInstruction = messages
-    .filter((message) => message.role === 'system')
+    .filter((message) => message.role === "system")
     .map((message) => message.content)
-    .join('\n');
+    .join("\n");
   const contents = messages
-    .filter((message) => message.role !== 'system')
+    .filter((message) => message.role !== "system")
     .map((message) => ({
-      role: message.role === 'assistant' ? 'model' : 'user',
+      role: message.role === "assistant" ? "model" : "user",
       parts: [{ text: message.content }],
     }));
   const request = {
@@ -99,7 +107,7 @@ export async function callGemini(messages, options = {}) {
   const endpoint = `${GEMINI_API_URL}/${encodeURIComponent(model)}:generateContent`;
   const requestOptions = {
     params: { key: process.env.GEMINI_API_KEY },
-    headers: { 'Content-Type': 'application/json' },
+    headers: { "Content-Type": "application/json" },
     timeout,
     signal,
   };
@@ -108,17 +116,18 @@ export async function callGemini(messages, options = {}) {
 
   for (let attempt = 0; attempt <= retries; attempt++) {
     if (signal?.aborted) {
-      throw new GeminiError('Request was cancelled.', 504, false);
+      throw new GeminiError("Request was cancelled.", 504, false);
     }
 
     try {
       const response = await axios.post(endpoint, request, requestOptions);
-      const text = response.data.candidates?.[0]?.content?.parts
-        ?.map((part) => part.text || '')
-        .join('') || null;
+      const text =
+        response.data.candidates?.[0]?.content?.parts
+          ?.map((part) => part.text || "")
+          .join("") || null;
 
       if (!text) {
-        throw new GeminiError('Gemini returned an empty response.', 502, true);
+        throw new GeminiError("Gemini returned an empty response.", 502, true);
       }
 
       return text;
@@ -126,7 +135,7 @@ export async function callGemini(messages, options = {}) {
       lastError = error;
 
       if (signal?.aborted) {
-        throw new GeminiError('Request was cancelled.', 504, false);
+        throw new GeminiError("Request was cancelled.", 504, false);
       }
 
       if (axios.isAxiosError(error)) {
@@ -139,11 +148,19 @@ export async function callGemini(messages, options = {}) {
             await new Promise((resolve) => setTimeout(resolve, delay));
             continue;
           }
-          throw new GeminiError('Gemini API rate limit or quota exceeded.', status, true);
+          throw new GeminiError(
+            "Gemini API rate limit or quota exceeded.",
+            status,
+            true,
+          );
         }
 
         if (status === 401 || status === 403) {
-          throw new GeminiError('Gemini API authentication failed. Check API key.', status, false);
+          throw new GeminiError(
+            "Gemini API authentication failed. Check API key.",
+            status,
+            false,
+          );
         }
 
         if (status >= 500) {
@@ -152,27 +169,42 @@ export async function callGemini(messages, options = {}) {
             await new Promise((resolve) => setTimeout(resolve, delay));
             continue;
           }
-          throw new GeminiError('Gemini service is temporarily unavailable.', 503, true);
+          throw new GeminiError(
+            "Gemini service is temporarily unavailable.",
+            503,
+            true,
+          );
         }
 
-        if (error.code === 'ECONNABORTED' || error.message === 'Network Error') {
-          throw new GeminiError('Gemini API request timed out.', 504, true);
+        if (
+          error.code === "ECONNABORTED" ||
+          error.message === "Network Error"
+        ) {
+          throw new GeminiError("Gemini API request timed out.", 504, true);
         }
 
-        throw new GeminiError(`Gemini API error: ${details}`, status || 502, true);
+        throw new GeminiError(
+          `Gemini API error: ${details}`,
+          status || 502,
+          true,
+        );
       }
 
       throw error;
     }
   }
 
-  throw lastError || new GeminiError('Gemini API request failed.', 502, true);
+  throw lastError || new GeminiError("Gemini API request failed.", 502, true);
 }
 
 export async function analyzeCompetitorContent(posts, competitorName) {
-  const postsSummary = posts.slice(0, 20).map((p, i) =>
-    `Post ${i + 1}: "${(p.caption || '').substring(0, 200)}" | Likes: ${p.likes} | Comments: ${p.comments} | Shares: ${p.shares} | Type: ${p.contentType} | Category: ${p.contentCategory}`
-  ).join('\n');
+  const postsSummary = posts
+    .slice(0, 20)
+    .map(
+      (p, i) =>
+        `Post ${i + 1}: "${(p.caption || "").substring(0, 200)}" | Likes: ${p.likes} | Comments: ${p.comments} | Shares: ${p.shares} | Type: ${p.contentType} | Category: ${p.contentCategory}`,
+    )
+    .join("\n");
 
   const prompt = `You are a competitive intelligence analyst. Analyze this competitor's social media content.
 
@@ -218,37 +250,56 @@ Provide a JSON analysis with:
 
 Return ONLY valid JSON. No markdown.`;
 
-  const result = await callGemini([
-    { role: 'system', content: 'You are a marketing intelligence analyst. Return only valid JSON.' },
-    { role: 'user', content: prompt },
-  ], { temperature: 0.5 });
+  const result = await callGemini(
+    [
+      {
+        role: "system",
+        content:
+          "You are a marketing intelligence analyst. Return only valid JSON.",
+      },
+      { role: "user", content: prompt },
+    ],
+    { temperature: 0.5 },
+  );
 
   const parsed = parseJsonResponse(result);
   if (parsed) return parsed;
 
   if (result) {
-    console.error('[AI] Gemini returned invalid JSON:', result.slice(0, 300));
+    console.error("[AI] Gemini returned invalid JSON:", result.slice(0, 300));
   }
   return null;
 }
 
 export async function generateContentWithAI(options) {
-  const { topic, platform, tone, audience, objective, competitorInsights, businessProfile } = options;
+  const {
+    topic,
+    platform,
+    tone,
+    audience,
+    objective,
+    competitorInsights,
+    businessProfile,
+  } = options;
 
   const platformStrategies = {
-    instagram: 'Visual-first hook, emojis, short scannable lines, 8-12 relevant hashtags. Suggest a reel or carousel visual when it fits.',
-    linkedin: 'Professional thought-leadership tone, line breaks for readability, 3-5 industry hashtags, no emoji spam.',
-    facebook: 'Friendly, accessible, community-oriented and engaging. Conversational tone with emoji sparingly, a question that invites comments, 2-3 hashtags.',
-    tiktok: 'Very short, spoken-style hook for a video caption, 1-2 lines, 3-5 trending-style hashtags.',
+    instagram:
+      "Visual-first hook, emojis, short scannable lines, 8-12 relevant hashtags. Suggest a reel or carousel visual when it fits.",
+    linkedin:
+      "Professional thought-leadership tone, line breaks for readability, 3-5 industry hashtags, no emoji spam.",
+    facebook:
+      "Friendly, accessible, community-oriented and engaging. Conversational tone with emoji sparingly, a question that invites comments, 2-3 hashtags.",
+    tiktok:
+      "Very short, spoken-style hook for a video caption, 1-2 lines, 3-5 trending-style hashtags.",
   };
 
   const competitorContext = competitorInsights
     ? `\nCompetitor patterns to learn from (do NOT copy, and do NOT let these override the topic above):\n${JSON.stringify(competitorInsights, null, 2)}`
-    : '';
+    : "";
 
   const businessContext = businessProfile
-    ? `\nBusiness background (supporting detail only, never a replacement for the topic):\nBusiness name: ${businessProfile.businessName || 'N/A'}\nIndustry: ${businessProfile.industry || 'N/A'}\nTarget audience: ${businessProfile.targetAudience || 'N/A'}\nBrand tone: ${businessProfile.brandTone || 'N/A'}`
-    : '';
+    ? `\nBusiness background (supporting detail only, never a replacement for the topic):\nBusiness name: ${businessProfile.businessName || "N/A"}\nIndustry: ${businessProfile.industry || "N/A"}\nTarget audience: ${businessProfile.targetAudience || "N/A"}\nBrand tone: ${businessProfile.brandTone || "N/A"}`
+    : "";
 
   const prompt = `Write 3 distinct variations of ONE social media post about exactly this topic: "${topic}".
 
@@ -257,10 +308,10 @@ User topic: """${topic}"""
 
 === POST SETTINGS ===
 Platform: ${platform}
-Tone: ${tone || 'Professional'}
-Target audience: ${audience || 'General audience'}
-Marketing objective: ${objective || 'engagement'}
-${platformStrategies[platform] || ''}
+Tone: ${tone || "Professional"}
+Target audience: ${audience || "General audience"}
+Marketing objective: ${objective || "engagement"}
+${platformStrategies[platform] || ""}
 ${competitorContext}
 ${businessContext}
 
@@ -298,16 +349,23 @@ Return ONLY valid JSON, no markdown, no commentary:
   }
 }`;
 
-  const result = await callGemini([
-    { role: 'system', content: 'You are an expert social media copywriter. You follow the user topic exactly and never repeat the topic phrase inside the caption. You write about the topic, not about the request. You return only valid JSON.' },
-    { role: 'user', content: prompt },
-  ], { temperature: 0.85, max_tokens: 3000 });
+  const result = await callGemini(
+    [
+      {
+        role: "system",
+        content:
+          "You are an expert social media copywriter. You follow the user topic exactly and never repeat the topic phrase inside the caption. You write about the topic, not about the request. You return only valid JSON.",
+      },
+      { role: "user", content: prompt },
+    ],
+    { temperature: 0.85, max_tokens: 3000 },
+  );
 
   const parsed = parseJsonResponse(result);
   if (parsed) return parsed;
 
   if (result) {
-    console.error('[AI] Gemini returned invalid JSON:', result.slice(0, 300));
+    console.error("[AI] Gemini returned invalid JSON:", result.slice(0, 300));
   }
   return null;
 }
@@ -316,12 +374,12 @@ export async function generateContentIdeas(options) {
   const { industry, competitors, goals, platform } = options;
 
   const competitorContext = competitors?.length
-    ? `\nCompetitor landscape:\n${competitors.map((c) => `- ${c.name}: strengths=${(c.strengths || []).join(', ')}, themes=${(c.themes || []).join(', ')}`).join('\n')}`
-    : '';
+    ? `\nCompetitor landscape:\n${competitors.map((c) => `- ${c.name}: strengths=${(c.strengths || []).join(", ")}, themes=${(c.themes || []).join(", ")}`).join("\n")}`
+    : "";
 
-  const prompt = `Generate 30 content ideas for a ${industry || 'business'} on ${platform || 'social media'}.
+  const prompt = `Generate 30 content ideas for a ${industry || "business"} on ${platform || "social media"}.
 
-Goals: ${goals?.join(', ') || 'engagement, brand awareness, leads'}
+Goals: ${goals?.join(", ") || "engagement, brand awareness, leads"}
 ${competitorContext}
 
 For each idea provide:
@@ -357,32 +415,39 @@ Return ONLY valid JSON:
   ]
 }`;
 
-  const result = await callGemini([
-    { role: 'system', content: 'You are a content strategy expert. Return only valid JSON.' },
-    { role: 'user', content: prompt },
-  ], { temperature: 0.9, max_tokens: 3000 });
+  const result = await callGemini(
+    [
+      {
+        role: "system",
+        content: "You are a content strategy expert. Return only valid JSON.",
+      },
+      { role: "user", content: prompt },
+    ],
+    { temperature: 0.9, max_tokens: 3000 },
+  );
 
   const parsed = parseJsonResponse(result);
   if (parsed) return parsed;
 
   if (result) {
-    console.error('[AI] Gemini returned invalid JSON:', result.slice(0, 300));
+    console.error("[AI] Gemini returned invalid JSON:", result.slice(0, 300));
   }
   return null;
 }
 
 export async function generateContentCalendar(options) {
-  const { businessProfile, competitorInsights, contentPerformance, platform } = options;
+  const { businessProfile, competitorInsights, contentPerformance, platform } =
+    options;
 
-  const prompt = `Create a 7-day content calendar for a ${businessProfile?.industry || 'business'}.
+  const prompt = `Create a 7-day content calendar for a ${businessProfile?.industry || "business"}.
 
-Business: ${businessProfile?.businessName || 'My Business'}
-Brand Tone: ${businessProfile?.brandTone || 'professional'}
-Target Audience: ${businessProfile?.targetAudience || 'General'}
-Platform: ${platform || 'multi-platform'}
+Business: ${businessProfile?.businessName || "My Business"}
+Brand Tone: ${businessProfile?.brandTone || "professional"}
+Target Audience: ${businessProfile?.targetAudience || "General"}
+Platform: ${platform || "multi-platform"}
 
-${competitorInsights ? `Competitor insights:\n${JSON.stringify(competitorInsights, null, 2)}` : ''}
-${contentPerformance ? `Your past performance insights:\n${JSON.stringify(contentPerformance, null, 2)}` : ''}
+${competitorInsights ? `Competitor insights:\n${JSON.stringify(competitorInsights, null, 2)}` : ""}
+${contentPerformance ? `Your past performance insights:\n${JSON.stringify(contentPerformance, null, 2)}` : ""}
 
 Create entries for Monday through Sunday. For each day provide:
 - day (monday-sunday)
@@ -416,31 +481,39 @@ Return ONLY valid JSON:
   ]
 }`;
 
-  const result = await callGemini([
-    { role: 'system', content: 'You are a social media content strategist. Return only valid JSON.' },
-    { role: 'user', content: prompt },
-  ], { temperature: 0.8, max_tokens: 3000 });
+  const result = await callGemini(
+    [
+      {
+        role: "system",
+        content:
+          "You are a social media content strategist. Return only valid JSON.",
+      },
+      { role: "user", content: prompt },
+    ],
+    { temperature: 0.8, max_tokens: 3000 },
+  );
 
   const parsed = parseJsonResponse(result);
   if (parsed) return parsed;
 
   if (result) {
-    console.error('[AI] Gemini returned invalid JSON:', result.slice(0, 300));
+    console.error("[AI] Gemini returned invalid JSON:", result.slice(0, 300));
   }
   return null;
 }
 
 export async function generateRecommendations(data) {
-  const { digitalScore, competitorGap, contentPerformance, businessProfile } = data;
+  const { digitalScore, competitorGap, contentPerformance, businessProfile } =
+    data;
 
   const prompt = `Generate strategic recommendations for this business.
 
 Digital Health Score: ${digitalScore?.overall || 0}/100
 Dimensions: ${JSON.stringify(digitalScore?.dimensions || {}, null, 2)}
 
-${competitorGap ? `Competitor Gap Analysis:\n${JSON.stringify(competitorGap, null, 2)}` : ''}
-${contentPerformance ? `Content Performance:\n${JSON.stringify(contentPerformance, null, 2)}` : ''}
-${businessProfile ? `Business: ${businessProfile.businessName}, Industry: ${businessProfile.industry}` : ''}
+${competitorGap ? `Competitor Gap Analysis:\n${JSON.stringify(competitorGap, null, 2)}` : ""}
+${contentPerformance ? `Content Performance:\n${JSON.stringify(contentPerformance, null, 2)}` : ""}
+${businessProfile ? `Business: ${businessProfile.businessName}, Industry: ${businessProfile.industry}` : ""}
 
 Generate 5-8 actionable recommendations. Each must have:
 - type: "critical", "high", "medium", or "low"
@@ -470,16 +543,23 @@ Return ONLY valid JSON:
   ]
 }`;
 
-  const result = await callGemini([
-    { role: 'system', content: 'You are a digital marketing strategist. Return only valid JSON.' },
-    { role: 'user', content: prompt },
-  ], { temperature: 0.6, max_tokens: 3000 });
+  const result = await callGemini(
+    [
+      {
+        role: "system",
+        content:
+          "You are a digital marketing strategist. Return only valid JSON.",
+      },
+      { role: "user", content: prompt },
+    ],
+    { temperature: 0.6, max_tokens: 3000 },
+  );
 
   const parsed = parseJsonResponse(result);
   if (parsed) return parsed;
 
   if (result) {
-    console.error('[AI] Gemini returned invalid JSON:', result.slice(0, 300));
+    console.error("[AI] Gemini returned invalid JSON:", result.slice(0, 300));
   }
   return null;
 }
@@ -487,12 +567,12 @@ Return ONLY valid JSON:
 export async function analyzePostWithAI(post) {
   const prompt = `Analyze this social media post for marketing insights.
 
-Caption: "${(post.caption || '').substring(0, 500)}"
+Caption: "${(post.caption || "").substring(0, 500)}"
 Platform: ${post.platform}
 Likes: ${post.likes}
 Comments: ${post.comments}
 Shares: ${post.shares}
-Views: ${post.views || 'N/A'}
+Views: ${post.views || "N/A"}
 Content Type: ${post.contentType}
 Content Category: ${post.contentCategory}
 Engagement Rate: ${post.engagementRate}%
@@ -507,16 +587,23 @@ Provide detailed analysis as JSON:
   "recommendation": "<what to learn from this post>"
 }`;
 
-  const result = await callGemini([
-    { role: 'system', content: 'You are a social media analytics expert. Return only valid JSON.' },
-    { role: 'user', content: prompt },
-  ], { temperature: 0.5 });
+  const result = await callGemini(
+    [
+      {
+        role: "system",
+        content:
+          "You are a social media analytics expert. Return only valid JSON.",
+      },
+      { role: "user", content: prompt },
+    ],
+    { temperature: 0.5 },
+  );
 
   const parsed = parseJsonResponse(result);
   if (parsed) return parsed;
 
   if (result) {
-    console.error('[AI] Gemini returned invalid JSON:', result.slice(0, 300));
+    console.error("[AI] Gemini returned invalid JSON:", result.slice(0, 300));
   }
   return null;
 }
@@ -558,16 +645,23 @@ Return ONLY valid JSON:
   "executiveSummary": "<overall competitive position summary>"
 }`;
 
-  const result = await callGemini([
-    { role: 'system', content: 'You are a competitive strategy analyst. Return only valid JSON.' },
-    { role: 'user', content: prompt },
-  ], { temperature: 0.5 });
+  const result = await callGemini(
+    [
+      {
+        role: "system",
+        content:
+          "You are a competitive strategy analyst. Return only valid JSON.",
+      },
+      { role: "user", content: prompt },
+    ],
+    { temperature: 0.5 },
+  );
 
   const parsed = parseJsonResponse(result);
   if (parsed) return parsed;
 
   if (result) {
-    console.error('[AI] Gemini returned invalid JSON:', result.slice(0, 300));
+    console.error("[AI] Gemini returned invalid JSON:", result.slice(0, 300));
   }
   return null;
 }
@@ -578,9 +672,9 @@ export async function generateVisualPrompt({ topic, caption, style, format }) {
   const prompt = `Convert this social media post topic and caption into a single concrete text-to-image prompt for FLUX.1 Schnell.
 
 Topic: "${topic}"
-${caption ? `Post caption excerpt: "${String(caption).slice(0, 300)}"` : ''}
-Visual style: ${style || 'Product photography'}
-Composition format: ${format || 'square'}
+${caption ? `Post caption excerpt: "${String(caption).slice(0, 300)}"` : ""}
+Visual style: ${style || "Product photography"}
+Composition format: ${format || "square"}
 
 Rules:
 - Describe ONLY concrete, physical, real-world visual subjects, environment, lighting, and camera framing that directly match the topic.
@@ -592,15 +686,16 @@ Rules:
   const result = await callGemini(
     [
       {
-        role: 'system',
-        content: 'You are an expert commercial photography art director. Return only a concise, concrete visual image generation prompt.',
+        role: "system",
+        content:
+          "You are an expert commercial photography art director. Return only a concise, concrete visual image generation prompt.",
       },
-      { role: 'user', content: prompt },
+      { role: "user", content: prompt },
     ],
-    { temperature: 0.4, max_tokens: 180, timeout: 8000 }
+    { temperature: 0.4, max_tokens: 180, timeout: 8000 },
   );
 
-  if (!result || typeof result !== 'string') return null;
-  const cleaned = result.replace(/^["'`]+|["'`]+$/g, '').trim();
+  if (!result || typeof result !== "string") return null;
+  const cleaned = result.replace(/^["'`]+|["'`]+$/g, "").trim();
   return cleaned.length >= 15 ? cleaned : null;
 }
