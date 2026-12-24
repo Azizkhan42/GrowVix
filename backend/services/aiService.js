@@ -79,12 +79,11 @@ export async function callGemini(messages, options = {}) {
     );
   }
 
-  const configuredModel =
-    options.model || process.env.GEMINI_MODEL || "gemini-1.5-flash";
-  const model =
-    configuredModel === "gemini-2.5-flash"
-      ? "gemini-2.5-flash"
-      : configuredModel;
+ const configuredModel =
+  options.model ||
+  process.env.GEMINI_MODEL ||
+  "gemini-3.8-flash";
+ const model = configuredModel;
   const systemInstruction = messages
     .filter((message) => message.role === "system")
     .map((message) => message.content)
