@@ -54,13 +54,13 @@ const allowedOrigins = [
 const corsOptions = {
   origin: (origin, callback) => {
 
-    // Allow server-to-server requests
+    // Allow server-to-server requests (no origin header)
     if (!origin) {
-      return callback(null, true);
+      return callback(null, '*');
     }
 
     if (allowedOrigins.includes(origin)) {
-      return callback(null, true);
+      return callback(null, origin);
     }
 
     console.error('❌ CORS blocked origin:', origin);
