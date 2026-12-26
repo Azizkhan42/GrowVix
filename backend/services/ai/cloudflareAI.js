@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { CloudflareAIError, isPermanentCloudflareError } from './aiErrors.js';
 
 const CLOUDFLARE_API_BASE =
   'https://api.cloudflare.com/client/v4/accounts';

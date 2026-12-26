@@ -1,4 +1,5 @@
 export {
+  isAIConfigured,
   isAIConfigured as isGeminiConfigured,
   getConfiguredAIModel,
   generateContentWithAI,
@@ -22,9 +23,6 @@ export {
   DEFAULT_IMAGE_MODEL,
   DEFAULT_TIMEOUT_MS,
   MAX_RETRIES,
-  CloudflareAIError,
-  isPermanentCloudflareError,
-  isRetryableCloudflareError,
 } from './cloudflareAI.js';
 
 export {
@@ -45,6 +43,9 @@ export {
 } from './promptBuilder.js';
 
 export {
+  CloudflareAIError,
   CloudflareAIError as GeminiError,
+  isPermanentCloudflareError,
   isPermanentCloudflareError as isPermanentGeminiError,
+  isRetryableCloudflareError,
 } from './aiErrors.js';
