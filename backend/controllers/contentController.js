@@ -411,11 +411,15 @@ export const generateContent = async (req, res) => {
     }
 
     if (!isGeminiConfigured()) {
-      log('ERROR', 'Cloudflare AI is not configured');
+      const missing = [];
+      if (!process.env.CLOUDFLARE_ACCOUNT_ID || process.env.CLOUDFLARE_ACCOUNT_ID === 'your_cloudflare_account_id') missing.push('CLOUDFLARE_ACCOUNT_ID');
+      if (!process.env.CLOUDFLARE_API_TOKEN || process.env.CLOUDFLARE_API_TOKEN === 'your_cloudflare_api_token') missing.push('CLOUDFLARE_API_TOKEN');
+      log('ERROR', `Cloudflare AI not configured. Missing env vars: ${missing.join(', ')}`);
       return res.status(503).json({
         success: false,
         generationSource: 'cloudflare',
-        message: 'AI content generation is not configured. Please contact support.',
+        message: `AI content generation is not configured. Missing environment variables: ${missing.join(', ')}. Please set them in your Railway dashboard.`,
+        missingEnv: missing,
       });
     }
 
@@ -674,7 +678,13 @@ export const getContentIdeas = async (req, res) => {
     const { platform, category } = req.body;
 
     if (!isGeminiConfigured()) {
-      return res.status(503).json({ message: 'AI content ideas service is not configured.' });
+      const missing = [];
+      if (!process.env.CLOUDFLARE_ACCOUNT_ID || process.env.CLOUDFLARE_ACCOUNT_ID === 'your_cloudflare_account_id') missing.push('CLOUDFLARE_ACCOUNT_ID');
+      if (!process.env.CLOUDFLARE_API_TOKEN || process.env.CLOUDFLARE_API_TOKEN === 'your_cloudflare_api_token') missing.push('CLOUDFLARE_API_TOKEN');
+      return res.status(503).json({
+        message: `AI content ideas service is not configured. Missing environment variables: ${missing.join(', ')}. Please set them in your Railway dashboard.`,
+        missingEnv: missing,
+      });
     }
 
     let businessProfile = null;
@@ -729,7 +739,13 @@ export const getContentCalendar = async (req, res) => {
     const { platform } = req.body;
 
     if (!isGeminiConfigured()) {
-      return res.status(503).json({ message: 'AI content calendar service is not configured.' });
+      const missing = [];
+      if (!process.env.CLOUDFLARE_ACCOUNT_ID || process.env.CLOUDFLARE_ACCOUNT_ID === 'your_cloudflare_account_id') missing.push('CLOUDFLARE_ACCOUNT_ID');
+      if (!process.env.CLOUDFLARE_API_TOKEN || process.env.CLOUDFLARE_API_TOKEN === 'your_cloudflare_api_token') missing.push('CLOUDFLARE_API_TOKEN');
+      return res.status(503).json({
+        message: `AI content calendar service is not configured. Missing environment variables: ${missing.join(', ')}. Please set them in your Railway dashboard.`,
+        missingEnv: missing,
+      });
     }
 
     let businessProfile = null;

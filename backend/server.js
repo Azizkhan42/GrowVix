@@ -231,6 +231,19 @@ const startServer = async () => {
     // Seed subscription plans (server-side source of truth)
     await seedSubscriptionPlans();
 
+    // Check Cloudflare AI configuration
+    const cfConfigured = process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN &&
+      process.env.CLOUDFLARE_ACCOUNT_ID !== 'your_cloudflare_account_id' &&
+      process.env.CLOUDFLARE_API_TOKEN !== 'your_cloudflare_api_token';
+    if (cfConfigured) {
+      console.log('✅ Cloudflare Workers AI is configured');
+      console.log(`   Text model: ${process.env.CLOUDFLARE_TEXT_MODEL || '@cf/zai-org/glm-4.7-flash'}`);
+      console.log(`   Image model: ${process.env.CLOUDFLARE_IMAGE_MODEL || '@cf/black-forest-labs/flux-2-klein-4b'}`);
+    } else {
+      console.warn('⚠️  Cloudflare Workers AI is NOT configured. Content generation will return 503.');
+      console.warn('   Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN in your Railway dashboard.');
+    }
+
     // Start background worker
     startWorker();
 
