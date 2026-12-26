@@ -60,10 +60,12 @@ const corsOptions = {
     }
 
     if (allowedOrigins.includes(origin)) {
+      console.log(`✅ CORS allowed origin: ${origin}`);
       return callback(null, origin);
     }
 
     console.error('❌ CORS blocked origin:', origin);
+    console.error('   Allowed origins:', allowedOrigins);
 
     return callback(new Error('Not allowed by CORS: ' + origin));
   },
