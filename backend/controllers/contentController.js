@@ -140,7 +140,7 @@ function makeLog(jobId, requestId) {
   return log;
 }
 
-async function loadUserContext(userId, log) {
+async function loadUserContext(userId, structuredLog) {
   const contextStart = Date.now();
   let competitorInsights = null;
   let businessProfile = null;
@@ -181,11 +181,11 @@ async function loadUserContext(userId, log) {
   }
 
   const contextDuration = Date.now() - contextStart;
-  log('CONTEXT', `Competitor insights and business profile loaded (${contextDuration}ms)`);
+  structuredLog('CONTEXT', `Competitor insights and business profile loaded (${contextDuration}ms)`);
   return { competitorInsights, businessProfile, contextDurationMs: contextDuration };
 }
 
-async function saveContentToDb(userId, platform, topic, tone, objective, normalizedVariations, engagementScore, log, timing) {
+async function saveContentToDb(userId, platform, topic, tone, objective, normalizedVariations, engagementScore, structuredLog, timing) {
   const dbStart = Date.now();
   timing.dbStartAt = new Date();
 
@@ -209,12 +209,12 @@ async function saveContentToDb(userId, platform, topic, tone, objective, normali
   const dbDuration = Date.now() - dbStart;
   timing.dbEndAt = new Date();
   timing.dbDurationMs = dbDuration;
-  log('DB_SAVE', `Content saved to database (${dbDuration}ms)`, dbDuration);
+  structuredLog('DB_SAVE', `Content saved to database (${dbDuration}ms)`, dbDuration);
 
   return newContent;
 }
 
-async function runGeneration(job, log) {
+async function runGeneration(job, { log } = {}) {
   const {
     userId,
     request: { topic, platform, tone, audience, objective, includeImage, imageStyle, imageFormat },
@@ -224,17 +224,27 @@ async function runGeneration(job, log) {
   const timing = {};
   const startTime = Date.now();
 
+  const structuredLog = (stage, message, durationMs = null) => {
+    const elapsed = Date.now() - startTime;
+    const entry = `[WORKER][${job.jobId}][${stage}] ${message} (+${elapsed}ms)`;
+    console.log(entry);
+    if (typeof log === 'function') {
+      log(stage, message, durationMs);
+    }
+    return { elapsed, entry };
+  };
+
   try {
-    log('START', 'Generation job started');
+    structuredLog('START', 'Generation job started');
 
     if (!isGeminiConfigured()) {
-      log('ERROR', 'Cloudflare AI is not configured');
+      structuredLog('ERROR', 'Cloudflare AI is not configured');
       throw new GeminiError('AI content generation is not configured. Please contact support.', 401, false);
     }
 
-    const { competitorInsights, businessProfile, contextDurationMs } = await loadUserContext(userId, log);
+    const { competitorInsights, businessProfile, contextDurationMs } = await loadUserContext(userId, structuredLog);
 
-    log('CLOUDFLARE_START', 'Sending request to Cloudflare Workers AI');
+    structuredLog('CLOUDFLARE_START', 'Sending request to Cloudflare Workers AI');
     timing.cloudflareStartAt = new Date();
 
     const controller = new AbortController();
@@ -256,13 +266,13 @@ async function runGeneration(job, log) {
         requestId,
         timeout: DEFAULT_GEMINI_TIMEOUT_MS,
       });
-      log('CLOUDFLARE_RESPONSE', 'Cloudflare Workers AI response received');
+      structuredLog('CLOUDFLARE_RESPONSE', 'Cloudflare Workers AI response received');
     } catch (err) {
       clearTimeout(timeoutId);
       timing.cloudflareEndAt = new Date();
       timing.cloudflareDurationMs = Date.now() - timing.cloudflareStartAt;
 
-      log('CLOUDFLARE_ERROR', `Cloudflare AI failed: ${err.message}`);
+      structuredLog('CLOUDFLARE_ERROR', `Cloudflare AI failed: ${err.message}`);
 
       if (err instanceof GeminiError) {
         throw err;
@@ -273,20 +283,20 @@ async function runGeneration(job, log) {
     clearTimeout(timeoutId);
     timing.cloudflareEndAt = new Date();
     timing.cloudflareDurationMs = Date.now() - timing.cloudflareStartAt;
-    log('CLOUDFLARE_RESPONSE', `Cloudflare AI response processed (${timing.cloudflareDurationMs}ms)`);
+    structuredLog('CLOUDFLARE_RESPONSE', `Cloudflare AI response processed (${timing.cloudflareDurationMs}ms)`);
 
     if (!aiResult) {
       const err = new GeminiError('Cloudflare AI returned no response content. Please try again.', 502, true);
-      log('CLOUDFLARE_ERROR', 'Cloudflare AI returned no response content');
+      structuredLog('CLOUDFLARE_ERROR', 'Cloudflare AI returned no response content');
       throw err;
     }
 
     let validatedResult;
     try {
       validatedResult = validateCloudflareResponse(aiResult, topic);
-      log('VALIDATION', 'Cloudflare AI response validated successfully');
+      structuredLog('VALIDATION', 'Cloudflare AI response validated successfully');
     } catch (err) {
-      log('VALIDATION_ERROR', `Response validation failed: ${err.message}`);
+      structuredLog('VALIDATION_ERROR', `Response validation failed: ${err.message}`);
 
       if (err instanceof GeminiError) {
         throw err;
@@ -302,7 +312,7 @@ async function runGeneration(job, log) {
       imagePrompt: buildImagePrompt(variation.imagePrompt, topic, platform),
     }));
 
-    const newContent = await saveContentToDb(userId, platform, topic, tone || 'Professional', objective || 'engagement', normalizedVariations, engagementScore, log, timing);
+    const newContent = await saveContentToDb(userId, platform, topic, tone || 'Professional', objective || 'engagement', normalizedVariations, engagementScore, structuredLog, timing);
 
     try {
       await incrementUsage(userId, 'aiContentGenerations');
@@ -325,7 +335,7 @@ async function runGeneration(job, log) {
 
     const totalDuration = Date.now() - startTime;
     timing.totalDurationMs = totalDuration;
-    log('COMPLETE', `Total generation duration: ${totalDuration}ms`);
+    structuredLog('COMPLETE', `Total generation duration: ${totalDuration}ms`);
 
     return {
       contentId: newContent._id,
@@ -345,7 +355,7 @@ async function runGeneration(job, log) {
   } catch (error) {
     const totalDuration = Date.now() - startTime;
     timing.totalDurationMs = totalDuration;
-    log('ERROR', `Generation failed: ${error.message} (${totalDuration}ms)`);
+    structuredLog('ERROR', `Generation failed: ${error.message} (${totalDuration}ms)`);
     throw error;
   }
 }

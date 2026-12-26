@@ -183,8 +183,13 @@ export default function ContentGenerator() {
 
   const pollJobStatus = async (jobIdValue) => {
     try {
-      const { data } = await api.get(`/content/generate/job-status/${jobIdValue}`, {
-        headers: { "X-Request-ID": requestIdRef.current },
+      const cacheBuster = Date.now();
+      const { data } = await api.get(`/content/generate/job-status/${jobIdValue}?_t=${cacheBuster}`, {
+        headers: {
+          "X-Request-ID": requestIdRef.current,
+          "Cache-Control": "no-cache, no-store, must-revalidate",
+          "Pragma": "no-cache",
+        },
       });
 
       setJobStatus(data.status);
@@ -227,6 +232,7 @@ export default function ContentGenerator() {
         }
         setGenerationError(userMessage);
       }
+      // For 'pending' and 'processing' states, continue polling
     } catch (err) {
       console.error('Job polling error:', err);
     }

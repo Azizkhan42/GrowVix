@@ -204,83 +204,108 @@ async function checkExpiredSubscriptions() {
 }
 
 async function processGenerationJobs() {
-  let pendingJobs;
+  const STALE_JOB_MS = 10 * 60 * 1000; // Jobs stuck in processing for >10 minutes are stale
+
   try {
-    pendingJobs = await ContentGenerationJob.find({
-      status: 'pending',
-    }).sort({ createdAt: 1 }).limit(5);
-  } catch (dbError) {
-    console.error('[Worker] Failed to fetch pending generation jobs:', dbError.message);
-    return;
-  }
+    // Recover stale jobs stuck in 'processing' state
+    const staleJobs = await ContentGenerationJob.find({
+      status: 'processing',
+      updatedAt: { $lt: new Date(Date.now() - STALE_JOB_MS) },
+    });
 
-  if (pendingJobs.length === 0) return;
-
-  console.log(`[Worker] Found ${pendingJobs.length} pending generation job(s).`);
-
-  for (const job of pendingJobs) {
-    const inFlightKey = `generate:${job.userId}`;
-    if (IN_FLIGHT_JOBS.has(inFlightKey)) {
-      continue;
+    for (const staleJob of staleJobs) {
+      console.warn(`[Worker] Recovering stale job ${staleJob.jobId} (stuck in processing for >10min)`);
+      staleJob.status = 'pending';
+      staleJob.retryCount = 0;
+      await staleJob.save();
     }
 
-    try {
-      job.status = 'processing';
-      job.retryCount += 1;
-      await job.save();
+    // Atomically claim pending jobs using findOneAndUpdate to prevent duplicate processing
+    const claimedJobs = [];
+    for (let i = 0; i < 5; i++) {
+      const claimed = await ContentGenerationJob.findOneAndUpdate(
+        { status: 'pending' },
+        { $set: { status: 'processing', $inc: { retryCount: 1 } } },
+        { sort: { createdAt: 1 }, new: true }
+      );
+      if (!claimed) break;
+      claimedJobs.push(claimed);
+    }
 
-      IN_FLIGHT_JOBS.set(inFlightKey, job);
+    if (claimedJobs.length === 0 && staleJobs.length === 0) return;
 
-      const result = await runGeneration(job, {
-        log: (stage, message) => {
-          console.log(`[Content][${job.jobId}][${stage}] ${message}`);
-        },
-      });
+    if (claimedJobs.length > 0) {
+      console.log(`[Worker] Claimed ${claimedJobs.length} generation job(s) for processing.`);
+    }
 
-      job.status = 'completed';
-      job.result = result;
-      job.timing.completedAt = new Date();
-      if (job.timing && result.timing) {
-        job.timing.cloudflareDurationMs = result.timing.cloudflareDurationMs;
-        job.timing.dbDurationMs = result.timing.dbDurationMs;
-        job.timing.totalDurationMs = result.timing.totalDurationMs;
-      }
-      await job.save();
-
-      console.log(`[Worker] Generation job ${job.jobId} completed successfully.`);
-    } catch (error) {
-      console.error(`[Worker] Generation job ${job.jobId} failed:`, error.message);
-
-      job.status = error.statusCode === 504 ? 'timeout' : 'failed';
-      job.error = {
-        message: error.message,
-        statusCode: error.statusCode || 500,
-        generationSource: 'cloudflare',
-        retryable: error.retryable !== false,
-      };
-      job.timing.completedAt = new Date();
-      await job.save();
-
-      if (error.retryable !== false && job.retryCount < job.maxRetries) {
+    for (const job of claimedJobs) {
+      const inFlightKey = `generate:${job.userId}`;
+      if (IN_FLIGHT_JOBS.has(inFlightKey)) {
+        // Release the claim since another worker instance is handling this user
         job.status = 'pending';
         await job.save();
-        console.warn(`[Worker] Generation job ${job.jobId} will be retried (attempt ${job.retryCount}/${job.maxRetries})`);
-      } else {
-        try {
-          await createNotification({
-            userId: job.userId,
-            title: 'Content Generation Failed',
-            message: `Your content generation failed: ${error.message}`,
-            type: 'content_generation_failed',
-            link: '/content-generator',
-            metadata: { jobId: job.jobId, error: error.message },
-          });
-        } catch (notifErr) {
-          console.error('[Worker] Failed to create failure notification:', notifErr.message);
-        }
+        continue;
       }
-    } finally {
-      IN_FLIGHT_JOBS.delete(inFlightKey);
+
+      try {
+        IN_FLIGHT_JOBS.set(inFlightKey, job);
+
+        console.log(`[WORKER] Job claimed: ${job.jobId}`);
+        console.log(`[WORKER] Processing started for job ${job.jobId}`);
+
+        const result = await runGeneration(job, {
+          log: (stage, message, durationMs) => {
+            console.log(`[WORKER][${job.jobId}][${stage}] ${message}${durationMs !== undefined ? ` (${durationMs}ms)` : ''}`);
+          },
+        });
+
+        job.status = 'completed';
+        job.result = result;
+        job.timing.completedAt = new Date();
+        if (job.timing && result.timing) {
+          job.timing.cloudflareDurationMs = result.timing.cloudflareDurationMs;
+          job.timing.dbDurationMs = result.timing.dbDurationMs;
+          job.timing.totalDurationMs = result.timing.totalDurationMs;
+        }
+        await job.save();
+
+        console.log(`[WORKER] Job completed: ${job.jobId}`);
+      } catch (error) {
+        console.error(`[Worker] Generation job ${job.jobId} failed:`, error.message);
+
+        job.status = error.statusCode === 504 ? 'timeout' : 'failed';
+        job.error = {
+          message: error.message,
+          statusCode: error.statusCode || 500,
+          generationSource: 'cloudflare',
+          retryable: error.retryable !== false,
+        };
+        job.timing.completedAt = new Date();
+        await job.save();
+
+        if (error.retryable !== false && job.retryCount < job.maxRetries) {
+          job.status = 'pending';
+          await job.save();
+          console.warn(`[Worker] Generation job ${job.jobId} will be retried (attempt ${job.retryCount}/${job.maxRetries})`);
+        } else {
+          try {
+            await createNotification({
+              userId: job.userId,
+              title: 'Content Generation Failed',
+              message: `Your content generation failed: ${error.message}`,
+              type: 'content_generation_failed',
+              link: '/content-generator',
+              metadata: { jobId: job.jobId, error: error.message },
+            });
+          } catch (notifErr) {
+            console.error('[Worker] Failed to create failure notification:', notifErr.message);
+          }
+        }
+      } finally {
+        IN_FLIGHT_JOBS.delete(inFlightKey);
+      }
     }
+  } catch (error) {
+    console.error('[Worker] processGenerationJobs error:', error.message);
   }
 }
