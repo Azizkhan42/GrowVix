@@ -275,6 +275,12 @@ async function runGeneration(job, log) {
     timing.cloudflareDurationMs = Date.now() - timing.cloudflareStartAt;
     log('CLOUDFLARE_RESPONSE', `Cloudflare AI response processed (${timing.cloudflareDurationMs}ms)`);
 
+    if (!aiResult) {
+      const err = new GeminiError('Cloudflare AI returned no response content. Please try again.', 502, true);
+      log('CLOUDFLARE_ERROR', 'Cloudflare AI returned no response content');
+      throw err;
+    }
+
     let validatedResult;
     try {
       validatedResult = validateCloudflareResponse(aiResult, topic);

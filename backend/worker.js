@@ -204,9 +204,15 @@ async function checkExpiredSubscriptions() {
 }
 
 async function processGenerationJobs() {
-  const pendingJobs = await ContentGenerationJob.find({
-    status: 'pending',
-  }).sort({ createdAt: 1 }).limit(5);
+  let pendingJobs;
+  try {
+    pendingJobs = await ContentGenerationJob.find({
+      status: 'pending',
+    }).sort({ createdAt: 1 }).limit(5);
+  } catch (dbError) {
+    console.error('[Worker] Failed to fetch pending generation jobs:', dbError.message);
+    return;
+  }
 
   if (pendingJobs.length === 0) return;
 

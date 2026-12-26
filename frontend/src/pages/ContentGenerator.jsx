@@ -76,6 +76,8 @@ export default function ContentGenerator() {
   const [jobStatus, setJobStatus] = useState(null);
   const pollIntervalRef = useRef(null);
   const requestIdRef = useRef(null);
+  const pollStartTimeRef = useRef(null);
+  const MAX_POLL_TIME_MS = 60000; // 60 seconds max polling
 
   useEffect(() => {
     fetchConnectedAccounts();
@@ -161,9 +163,20 @@ export default function ContentGenerator() {
       clearInterval(pollIntervalRef.current);
     }
 
+    pollStartTimeRef.current = Date.now();
     pollJobStatus(jobIdValue);
 
     pollIntervalRef.current = setInterval(() => {
+      const elapsed = Date.now() - pollStartTimeRef.current;
+      if (elapsed >= MAX_POLL_TIME_MS) {
+        clearInterval(pollIntervalRef.current);
+        pollIntervalRef.current = null;
+        setLoading(false);
+        setJobId(null);
+        isGenerating.current = false;
+        setGenerationError('Content generation is taking longer than expected. Please try again.');
+        return;
+      }
       pollJobStatus(jobIdValue);
     }, 3000);
   };
