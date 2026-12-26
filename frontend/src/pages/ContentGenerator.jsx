@@ -185,11 +185,7 @@ export default function ContentGenerator() {
     try {
       const cacheBuster = Date.now();
       const { data } = await api.get(`/content/generate/job-status/${jobIdValue}?_t=${cacheBuster}`, {
-        headers: {
-          "X-Request-ID": requestIdRef.current,
-          "Cache-Control": "no-cache, no-store, must-revalidate",
-          "Pragma": "no-cache",
-        },
+        headers: { "X-Request-ID": requestIdRef.current },
       });
 
       setJobStatus(data.status);
