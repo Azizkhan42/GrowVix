@@ -1,7 +1,7 @@
 import AIInsight from '../models/AIInsight.js';
 import Post from '../models/Post.js';
 import Competitor from '../models/Competitor.js';
-import { analyzePostWithAI, isGeminiConfigured } from '../services/aiService.js';
+import { analyzePostWithAI, isCloudflareConfigured } from '../services/aiService.js';
 
 export const analyzePost = async (req, res) => {
   try {
@@ -26,7 +26,7 @@ export const analyzePost = async (req, res) => {
 
     let analysisResult = null;
 
-    if (isGeminiConfigured()) {
+    if (isCloudflareConfigured()) {
       try {
         const aiAnalysis = await analyzePostWithAI(post);
         if (aiAnalysis) {

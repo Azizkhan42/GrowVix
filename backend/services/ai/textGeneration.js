@@ -1,4 +1,11 @@
 import {
+  callGeminiTextAI,
+  isGeminiConfigured,
+  getConfiguredGeminiModel,
+  GeminiError,
+  isPermanentGeminiError,
+} from './geminiAI.js';
+import {
   callCloudflareTextAI,
   isCloudflareConfigured,
   getConfiguredTextModel,
@@ -23,6 +30,10 @@ export function getConfiguredAIModel() {
   return getConfiguredTextModel();
 }
 
+/**
+ * Generate social media content using Gemini API only.
+ * This is the ONLY function that uses Gemini.
+ */
 export async function generateContentWithAI(options) {
   const {
     topic,
@@ -45,7 +56,9 @@ export async function generateContentWithAI(options) {
     businessProfile,
   });
 
-  const response = await callCloudflareTextAI(prompt, {
+  console.log(`[Gemini] Content generation started | topic="${topic}" | platform=${platform}`);
+
+  const response = await callGeminiTextAI(prompt, {
     requestId,
     temperature: 0.85,
     maxTokens: 3000,
@@ -55,15 +68,20 @@ export async function generateContentWithAI(options) {
   const { result } = response;
   const text = typeof result === 'string' ? result : result.response || JSON.stringify(result);
 
+  console.log(`[Gemini] Content generation completed | topic="${topic}" | textLength=${text.length}`);
+
   const parsed = parseJsonResponse(text);
   if (parsed) return parsed;
 
   if (text) {
-    console.error('[AI] Cloudflare returned invalid JSON:', text.slice(0, 300));
+    console.error('[Gemini] Invalid JSON response:', text.slice(0, 300));
   }
   return null;
 }
 
+/**
+ * Generate content ideas using Cloudflare Workers AI.
+ */
 export async function generateContentIdeas(options) {
   const { industry, competitors, goals, platform, requestId } = options;
 
@@ -73,6 +91,8 @@ export async function generateContentIdeas(options) {
     goals,
     platform,
   });
+
+  console.log('[Cloudflare] Content ideas generation started');
 
   const response = await callCloudflareTextAI(prompt, {
     requestId,
@@ -88,11 +108,14 @@ export async function generateContentIdeas(options) {
   if (parsed) return parsed;
 
   if (text) {
-    console.error('[AI] Cloudflare returned invalid JSON:', text.slice(0, 300));
+    console.error('[Cloudflare] Invalid JSON response for ideas:', text.slice(0, 300));
   }
   return null;
 }
 
+/**
+ * Generate content calendar using Cloudflare Workers AI.
+ */
 export async function generateContentCalendar(options) {
   const { businessProfile, competitorInsights, contentPerformance, platform, requestId } = options;
 
@@ -102,6 +125,8 @@ export async function generateContentCalendar(options) {
     contentPerformance,
     platform,
   });
+
+  console.log('[Cloudflare] Content calendar generation started');
 
   const response = await callCloudflareTextAI(prompt, {
     requestId,
@@ -117,11 +142,14 @@ export async function generateContentCalendar(options) {
   if (parsed) return parsed;
 
   if (text) {
-    console.error('[AI] Cloudflare returned invalid JSON:', text.slice(0, 300));
+    console.error('[Cloudflare] Invalid JSON response for calendar:', text.slice(0, 300));
   }
   return null;
 }
 
+/**
+ * Generate marketing recommendations using Cloudflare Workers AI.
+ */
 export async function generateRecommendations(data) {
   const { digitalScore, competitorGap, contentPerformance, businessProfile, requestId } = data;
 
@@ -131,6 +159,8 @@ export async function generateRecommendations(data) {
     contentPerformance,
     businessProfile,
   });
+
+  console.log('[Cloudflare] Recommendations generation started');
 
   const response = await callCloudflareTextAI(prompt, {
     requestId,
@@ -146,13 +176,18 @@ export async function generateRecommendations(data) {
   if (parsed) return parsed;
 
   if (text) {
-    console.error('[AI] Cloudflare returned invalid JSON:', text.slice(0, 300));
+    console.error('[Cloudflare] Invalid JSON response for recommendations:', text.slice(0, 300));
   }
   return null;
 }
 
+/**
+ * Analyze a social media post using Cloudflare Workers AI.
+ */
 export async function analyzePostWithAI(post) {
   const prompt = buildPostAnalysisPrompt(post);
+
+  console.log('[Cloudflare] Post analysis started');
 
   const response = await callCloudflareTextAI(prompt, {
     temperature: 0.5,
@@ -167,14 +202,19 @@ export async function analyzePostWithAI(post) {
   if (parsed) return parsed;
 
   if (text) {
-    console.error('[AI] Cloudflare returned invalid JSON:', text.slice(0, 300));
+    console.error('[Cloudflare] Invalid JSON response for post analysis:', text.slice(0, 300));
   }
   return null;
 }
 
+/**
+ * Perform competitive gap analysis using Cloudflare Workers AI.
+ */
 export async function generateGapAnalysis(myData, competitorData) {
   const prompt = buildGapAnalysisPrompt(myData, competitorData);
 
+  console.log('[Cloudflare] Gap analysis started');
+
   const response = await callCloudflareTextAI(prompt, {
     temperature: 0.5,
     maxTokens: 3000,
@@ -188,14 +228,19 @@ export async function generateGapAnalysis(myData, competitorData) {
   if (parsed) return parsed;
 
   if (text) {
-    console.error('[AI] Cloudflare returned invalid JSON:', text.slice(0, 300));
+    console.error('[Cloudflare] Invalid JSON response for gap analysis:', text.slice(0, 300));
   }
   return null;
 }
 
+/**
+ * Analyze competitor content using Cloudflare Workers AI.
+ */
 export async function analyzeCompetitorContent(posts, competitorName) {
   const prompt = buildCompetitorContentAnalysisPrompt(posts, competitorName);
 
+  console.log('[Cloudflare] Competitor content analysis started');
+
   const response = await callCloudflareTextAI(prompt, {
     temperature: 0.5,
     maxTokens: 3000,
@@ -209,11 +254,14 @@ export async function analyzeCompetitorContent(posts, competitorName) {
   if (parsed) return parsed;
 
   if (text) {
-    console.error('[AI] Cloudflare returned invalid JSON:', text.slice(0, 300));
+    console.error('[Cloudflare] Invalid JSON response for competitor analysis:', text.slice(0, 300));
   }
   return null;
 }
 
+/**
+ * Generate visual image prompt using local prompt builder (no AI call).
+ */
 export async function generateVisualPrompt({ topic, caption, style, format }) {
   if (!topic) return null;
 

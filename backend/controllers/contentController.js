@@ -3,7 +3,7 @@ import Competitor from '../models/Competitor.js';
 import Post from '../models/Post.js';
 import BusinessProfile from '../models/BusinessProfile.js';
 import ContentGenerationJob from '../models/ContentGenerationJob.js';
-import { generateContentWithAI, generateContentIdeas, generateContentCalendar, isGeminiConfigured, GeminiError, DEFAULT_GEMINI_TIMEOUT_MS } from '../services/aiService.js';
+import { generateContentWithAI, generateContentIdeas, generateContentCalendar, isGeminiConfigured, isCloudflareConfigured, GeminiError, DEFAULT_GEMINI_TIMEOUT_MS } from '../services/aiService.js';
 import { createNotification } from '../services/notificationService.js';
 import { checkLimit, incrementUsage } from '../middleware/subscriptionMiddleware.js';
 
@@ -27,15 +27,15 @@ export function extractContentSubject(request) {
   return cleaned.trim();
 }
 
-function validateCloudflareResponse(parsed, topic) {
+function validateGeminiResponse(parsed, topic) {
   if (!parsed || typeof parsed !== 'object') {
-    throw new GeminiError('Cloudflare AI returned an invalid response structure.', 502, true);
+    throw new GeminiError('Gemini AI returned an invalid response structure.', 502, true);
   }
 
   const { variations, engagementScore } = parsed;
 
   if (!Array.isArray(variations) || variations.length === 0) {
-    throw new GeminiError('Cloudflare AI returned no content variations.', 502, true);
+    throw new GeminiError('Gemini AI returned no content variations.', 502, true);
   }
 
   const validVariations = [];
@@ -71,7 +71,7 @@ function validateCloudflareResponse(parsed, topic) {
   }
 
   if (validVariations.length === 0) {
-    throw new GeminiError('Cloudflare AI returned no valid content variations after validation.', 502, true);
+    throw new GeminiError('Gemini AI returned no valid content variations after validation.', 502, true);
   }
 
   if (!engagementScore || typeof engagementScore !== 'object') {
@@ -226,7 +226,7 @@ async function runGeneration(job, { log } = {}) {
 
   const structuredLog = (stage, message, durationMs = null) => {
     const elapsed = Date.now() - startTime;
-    const entry = `[WORKER][${job.jobId}][${stage}] ${message} (+${elapsed}ms)`;
+    const entry = `[Gemini][${job.jobId}][${stage}] ${message} (+${elapsed}ms)`;
     console.log(entry);
     if (typeof log === 'function') {
       log(stage, message, durationMs);
@@ -238,14 +238,16 @@ async function runGeneration(job, { log } = {}) {
     structuredLog('START', 'Generation job started');
 
     if (!isGeminiConfigured()) {
-      structuredLog('ERROR', 'Cloudflare AI is not configured');
-      throw new GeminiError('AI content generation is not configured. Please contact support.', 401, false);
+      const missing = [];
+      if (!process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY.trim().length === 0) missing.push('GEMINI_API_KEY');
+      structuredLog('ERROR', `Gemini API not configured. Missing env vars: ${missing.join(', ')}`);
+      throw new GeminiError('AI content generation is not configured. GEMINI_API_KEY is missing.', 401, false);
     }
 
     const { competitorInsights, businessProfile, contextDurationMs } = await loadUserContext(userId, structuredLog);
 
-    structuredLog('CLOUDFLARE_START', 'Sending request to Cloudflare Workers AI');
-    timing.cloudflareStartAt = new Date();
+    structuredLog('GEMINI_START', 'Sending request to Gemini API');
+    timing.geminiStartAt = new Date();
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), DEFAULT_GEMINI_TIMEOUT_MS);
@@ -266,35 +268,35 @@ async function runGeneration(job, { log } = {}) {
         requestId,
         timeout: DEFAULT_GEMINI_TIMEOUT_MS,
       });
-      structuredLog('CLOUDFLARE_RESPONSE', 'Cloudflare Workers AI response received');
+      structuredLog('GEMINI_RESPONSE', 'Gemini API response received');
     } catch (err) {
       clearTimeout(timeoutId);
-      timing.cloudflareEndAt = new Date();
-      timing.cloudflareDurationMs = Date.now() - timing.cloudflareStartAt;
+      timing.geminiEndAt = new Date();
+      timing.geminiDurationMs = Date.now() - timing.geminiStartAt;
 
-      structuredLog('CLOUDFLARE_ERROR', `Cloudflare AI failed: ${err.message}`);
+      structuredLog('GEMINI_ERROR', `Gemini AI failed: ${err.message}`);
 
       if (err instanceof GeminiError) {
         throw err;
       }
-      throw new GeminiError(`Cloudflare AI request failed: ${err.message}`, 502, true);
+      throw new GeminiError(`Gemini AI request failed: ${err.message}`, 502, true);
     }
 
     clearTimeout(timeoutId);
-    timing.cloudflareEndAt = new Date();
-    timing.cloudflareDurationMs = Date.now() - timing.cloudflareStartAt;
-    structuredLog('CLOUDFLARE_RESPONSE', `Cloudflare AI response processed (${timing.cloudflareDurationMs}ms)`);
+    timing.geminiEndAt = new Date();
+    timing.geminiDurationMs = Date.now() - timing.geminiStartAt;
+    structuredLog('GEMINI_RESPONSE', `Gemini AI response processed (${timing.geminiDurationMs}ms)`);
 
     if (!aiResult) {
-      const err = new GeminiError('Cloudflare AI returned no response content. Please try again.', 502, true);
-      structuredLog('CLOUDFLARE_ERROR', 'Cloudflare AI returned no response content');
+      const err = new GeminiError('Gemini AI returned no response content. Please try again.', 502, true);
+      structuredLog('GEMINI_ERROR', 'Gemini AI returned no response content');
       throw err;
     }
 
     let validatedResult;
     try {
-      validatedResult = validateCloudflareResponse(aiResult, topic);
-      structuredLog('VALIDATION', 'Cloudflare AI response validated successfully');
+      validatedResult = validateGeminiResponse(aiResult, topic);
+      structuredLog('VALIDATION', 'Gemini AI response validated successfully');
     } catch (err) {
       structuredLog('VALIDATION_ERROR', `Response validation failed: ${err.message}`);
 
@@ -349,7 +351,7 @@ async function runGeneration(job, { log } = {}) {
       tone: tone || 'Professional',
       topic,
       timing,
-      generationSource: 'cloudflare',
+      generationSource: 'gemini',
       success: true,
     };
   } catch (error) {
@@ -412,12 +414,11 @@ export const generateContent = async (req, res) => {
 
     if (!isGeminiConfigured()) {
       const missing = [];
-      if (!process.env.CLOUDFLARE_ACCOUNT_ID || process.env.CLOUDFLARE_ACCOUNT_ID === 'your_cloudflare_account_id') missing.push('CLOUDFLARE_ACCOUNT_ID');
-      if (!process.env.CLOUDFLARE_API_TOKEN || process.env.CLOUDFLARE_API_TOKEN === 'your_cloudflare_api_token') missing.push('CLOUDFLARE_API_TOKEN');
-      log('ERROR', `Cloudflare AI not configured. Missing env vars: ${missing.join(', ')}`);
+      if (!process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY.trim().length === 0) missing.push('GEMINI_API_KEY');
+      log('ERROR', `Gemini API not configured. Missing env vars: ${missing.join(', ')}`);
       return res.status(503).json({
         success: false,
-        generationSource: 'cloudflare',
+        generationSource: 'gemini',
         message: `AI content generation is not configured. Missing environment variables: ${missing.join(', ')}. Please set them in your Railway dashboard.`,
         missingEnv: missing,
       });
@@ -481,7 +482,7 @@ export const generateContent = async (req, res) => {
 
     res.status(500).json({
       success: false,
-      generationSource: 'cloudflare',
+      generationSource: 'gemini',
       message: 'AI content generation failed. Please try again.',
     });
   }
@@ -677,7 +678,7 @@ export const getContentIdeas = async (req, res) => {
   try {
     const { platform, category } = req.body;
 
-    if (!isGeminiConfigured()) {
+    if (!isCloudflareConfigured) {
       const missing = [];
       if (!process.env.CLOUDFLARE_ACCOUNT_ID || process.env.CLOUDFLARE_ACCOUNT_ID === 'your_cloudflare_account_id') missing.push('CLOUDFLARE_ACCOUNT_ID');
       if (!process.env.CLOUDFLARE_API_TOKEN || process.env.CLOUDFLARE_API_TOKEN === 'your_cloudflare_api_token') missing.push('CLOUDFLARE_API_TOKEN');
@@ -738,7 +739,7 @@ export const getContentCalendar = async (req, res) => {
   try {
     const { platform } = req.body;
 
-    if (!isGeminiConfigured()) {
+    if (!isCloudflareConfigured) {
       const missing = [];
       if (!process.env.CLOUDFLARE_ACCOUNT_ID || process.env.CLOUDFLARE_ACCOUNT_ID === 'your_cloudflare_account_id') missing.push('CLOUDFLARE_ACCOUNT_ID');
       if (!process.env.CLOUDFLARE_API_TOKEN || process.env.CLOUDFLARE_API_TOKEN === 'your_cloudflare_api_token') missing.push('CLOUDFLARE_API_TOKEN');

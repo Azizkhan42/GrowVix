@@ -1,5 +1,5 @@
 import { calculateDigitalScore, generateCompetitorComparison, performGapAnalysis } from '../services/scoreService.js';
-import { generateRecommendations, generateGapAnalysis, isGeminiConfigured } from '../services/aiService.js';
+import { generateRecommendations, generateGapAnalysis, isCloudflareConfigured } from '../services/aiService.js';
 import Recommendation from '../models/Recommendation.js';
 import DigitalScore from '../models/DigitalScore.js';
 import Competitor from '../models/Competitor.js';
@@ -29,7 +29,7 @@ export const getGapAnalysis = async (req, res) => {
   try {
     const gapData = await performGapAnalysis(req.user.id);
 
-    if (isGeminiConfigured()) {
+    if (isCloudflareConfigured()) {
       try {
         const aiGaps = await generateGapAnalysis(gapData.myData, gapData.competitorData);
         if (aiGaps) {
@@ -75,7 +75,7 @@ export const getRecommendations = async (req, res) => {
 
     let recommendationData = null;
 
-    if (isGeminiConfigured()) {
+    if (isCloudflareConfigured()) {
       try {
         recommendationData = await generateRecommendations({
           digitalScore: { overall: score.overall, dimensions: score.dimensions },
@@ -189,7 +189,7 @@ export const refreshRecommendations = async (req, res) => {
 
     let recommendationData = null;
 
-    if (isGeminiConfigured()) {
+    if (isCloudflareConfigured()) {
       try {
         recommendationData = await generateRecommendations({
           digitalScore: { overall: score.overall, dimensions: score.dimensions },
@@ -332,4 +332,3 @@ function enrichRecommendation(rec) {
   obj.categoryLabel = obj.category.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
   return obj;
 }
-

@@ -1,15 +1,11 @@
 export {
-  isAIConfigured as isGeminiConfigured,
-  generateContentWithAI,
-  generateContentIdeas,
-  generateContentCalendar,
-  generateRecommendations,
-  analyzePostWithAI,
-  generateGapAnalysis,
-  analyzeCompetitorContent,
-  generateVisualPrompt,
-  validateGeminiResponse,
-} from './ai/index.js';
+  isGeminiConfigured,
+  getConfiguredGeminiModel,
+  callGeminiTextAI,
+  GeminiError,
+  isPermanentGeminiError,
+  isRetryableGeminiError,
+} from './ai/geminiAI.js';
 
 export {
   callCloudflareTextAI,
@@ -23,7 +19,20 @@ export {
   MAX_RETRIES,
   CloudflareAIError,
   isPermanentCloudflareError,
-  isRetryableCloudflareError,
+} from './ai/index.js';
+
+export {
+  isAIConfigured,
+  getConfiguredAIModel,
+  generateContentWithAI,
+  generateContentIdeas,
+  generateContentCalendar,
+  generateRecommendations,
+  analyzePostWithAI,
+  generateGapAnalysis,
+  analyzeCompetitorContent,
+  generateVisualPrompt,
+  validateGeminiResponse,
 } from './ai/index.js';
 
 export {
@@ -43,10 +52,5 @@ export {
   buildVisualPrompt,
 } from './ai/index.js';
 
-export {
-  CloudflareAIError as GeminiError,
-  isPermanentCloudflareError as isPermanentGeminiError,
-} from './ai/index.js';
-
-export const DEFAULT_GEMINI_MODEL = '@cf/zai-org/glm-4.7-flash';
+export const DEFAULT_GEMINI_MODEL = 'gemini-1.5-flash';
 export const DEFAULT_GEMINI_TIMEOUT_MS = 60000;

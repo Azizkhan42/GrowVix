@@ -1,17 +1,11 @@
 export {
-  isAIConfigured,
-  isAIConfigured as isGeminiConfigured,
-  getConfiguredAIModel,
-  generateContentWithAI,
-  generateContentIdeas,
-  generateContentCalendar,
-  generateRecommendations,
-  analyzePostWithAI,
-  generateGapAnalysis,
-  analyzeCompetitorContent,
-  generateVisualPrompt,
-  validateGeminiResponse,
-} from './textGeneration.js';
+  isGeminiConfigured,
+  getConfiguredGeminiModel,
+  callGeminiTextAI,
+  GeminiError,
+  isPermanentGeminiError,
+  isRetryableGeminiError,
+} from './geminiAI.js';
 
 export {
   callCloudflareTextAI,
@@ -24,6 +18,20 @@ export {
   DEFAULT_TIMEOUT_MS,
   MAX_RETRIES,
 } from './cloudflareAI.js';
+
+export {
+  isAIConfigured,
+  getConfiguredAIModel,
+  generateContentWithAI,
+  generateContentIdeas,
+  generateContentCalendar,
+  generateRecommendations,
+  analyzePostWithAI,
+  generateGapAnalysis,
+  analyzeCompetitorContent,
+  generateVisualPrompt,
+  validateGeminiResponse,
+} from './textGeneration.js';
 
 export {
   parseJsonResponse,
@@ -44,8 +52,6 @@ export {
 
 export {
   CloudflareAIError,
-  CloudflareAIError as GeminiError,
   isPermanentCloudflareError,
-  isPermanentCloudflareError as isPermanentGeminiError,
   isRetryableCloudflareError,
 } from './aiErrors.js';

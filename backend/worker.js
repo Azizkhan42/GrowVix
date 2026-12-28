@@ -225,7 +225,7 @@ async function processGenerationJobs() {
     for (let i = 0; i < 5; i++) {
       const claimed = await ContentGenerationJob.findOneAndUpdate(
         { status: 'pending' },
-        { $set: { status: 'processing', $inc: { retryCount: 1 } } },
+        { $set: { status: 'processing' }, $inc: { retryCount: 1 } },
         { sort: { createdAt: 1 }, new: true }
       );
       if (!claimed) break;
@@ -250,12 +250,12 @@ async function processGenerationJobs() {
       try {
         IN_FLIGHT_JOBS.set(inFlightKey, job);
 
-        console.log(`[WORKER] Job claimed: ${job.jobId}`);
-        console.log(`[WORKER] Processing started for job ${job.jobId}`);
+        console.log(`[Gemini] Job claimed: ${job.jobId}`);
+        console.log(`[Gemini] Processing started for job ${job.jobId}`);
 
         const result = await runGeneration(job, {
           log: (stage, message, durationMs) => {
-            console.log(`[WORKER][${job.jobId}][${stage}] ${message}${durationMs !== undefined ? ` (${durationMs}ms)` : ''}`);
+            console.log(`[Gemini][${job.jobId}][${stage}] ${message}${durationMs !== undefined ? ` (${durationMs}ms)` : ''}`);
           },
         });
 
@@ -263,13 +263,13 @@ async function processGenerationJobs() {
         job.result = result;
         job.timing.completedAt = new Date();
         if (job.timing && result.timing) {
-          job.timing.cloudflareDurationMs = result.timing.cloudflareDurationMs;
+          job.timing.geminiDurationMs = result.timing.geminiDurationMs;
           job.timing.dbDurationMs = result.timing.dbDurationMs;
           job.timing.totalDurationMs = result.timing.totalDurationMs;
         }
         await job.save();
 
-        console.log(`[WORKER] Job completed: ${job.jobId}`);
+        console.log(`[Gemini] Job completed: ${job.jobId}`);
       } catch (error) {
         console.error(`[Worker] Generation job ${job.jobId} failed:`, error.message);
 
@@ -277,7 +277,7 @@ async function processGenerationJobs() {
         job.error = {
           message: error.message,
           statusCode: error.statusCode || 500,
-          generationSource: 'cloudflare',
+          generationSource: 'gemini',
           retryable: error.retryable !== false,
         };
         job.timing.completedAt = new Date();
