@@ -1,10 +1,10 @@
 import {
-  callGeminiTextAI,
-  isGeminiConfigured,
-  getConfiguredGeminiModel,
-  GeminiError,
-  isPermanentGeminiError,
-} from './geminiAI.js';
+  callOpenRouterTextAI,
+  isOpenRouterConfigured,
+  getConfiguredOpenRouterModel,
+  OpenRouterError,
+  isPermanentOpenRouterError,
+} from './openrouterAI.js';
 import {
   callCloudflareTextAI,
   isCloudflareConfigured,
@@ -23,16 +23,16 @@ import {
 import { parseJsonResponse, validateContentGenerationResponse } from './responseValidator.js';
 
 export function isAIConfigured() {
-  return isCloudflareConfigured();
+  return isOpenRouterConfigured();
 }
 
 export function getConfiguredAIModel() {
-  return getConfiguredTextModel();
+  return getConfiguredOpenRouterModel();
 }
 
 /**
- * Generate social media content using Gemini API only.
- * This is the ONLY function that uses Gemini.
+ * Generate social media content using OpenRouter API only.
+ * This is the ONLY function that uses OpenRouter for text generation.
  */
 export async function generateContentWithAI(options) {
   const {
@@ -56,9 +56,9 @@ export async function generateContentWithAI(options) {
     businessProfile,
   });
 
-  console.log(`[Gemini] Content generation started | topic="${topic}" | platform=${platform}`);
+  console.log(`[OpenRouter] Content generation started | topic="${topic}" | platform=${platform}`);
 
-  const response = await callGeminiTextAI(prompt, {
+  const response = await callOpenRouterTextAI(prompt, {
     requestId,
     temperature: 0.85,
     maxTokens: 3000,
@@ -68,13 +68,13 @@ export async function generateContentWithAI(options) {
   const { result } = response;
   const text = typeof result === 'string' ? result : result.response || JSON.stringify(result);
 
-  console.log(`[Gemini] Content generation completed | topic="${topic}" | textLength=${text.length}`);
+  console.log(`[OpenRouter] Content generation completed | topic="${topic}" | textLength=${text.length}`);
 
   const parsed = parseJsonResponse(text);
   if (parsed) return parsed;
 
   if (text) {
-    console.error('[Gemini] Invalid JSON response:', text.slice(0, 300));
+    console.error('[OpenRouter] Invalid JSON response:', text.slice(0, 300));
   }
   return null;
 }
@@ -275,6 +275,8 @@ export async function generateVisualPrompt({ topic, caption, style, format }) {
   return prompt.length >= 15 ? prompt : null;
 }
 
-export function validateGeminiResponse(parsed, topic) {
+export function validateOpenRouterResponse(parsed, topic) {
   return validateContentGenerationResponse(parsed, topic);
 }
+
+export { validateOpenRouterResponse as validateGeminiResponse };

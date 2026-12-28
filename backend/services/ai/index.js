@@ -1,11 +1,11 @@
 export {
-  isGeminiConfigured,
-  getConfiguredGeminiModel,
-  callGeminiTextAI,
-  GeminiError,
-  isPermanentGeminiError,
-  isRetryableGeminiError,
-} from './geminiAI.js';
+  isOpenRouterConfigured,
+  getConfiguredOpenRouterModel,
+  callOpenRouterTextAI,
+  OpenRouterError,
+  isPermanentOpenRouterError,
+  isRetryableOpenRouterError,
+} from './openrouterAI.js';
 
 export {
   callCloudflareTextAI,
@@ -30,7 +30,7 @@ export {
   generateGapAnalysis,
   analyzeCompetitorContent,
   generateVisualPrompt,
-  validateGeminiResponse,
+  validateOpenRouterResponse,
 } from './textGeneration.js';
 
 export {

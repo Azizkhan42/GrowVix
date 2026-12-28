@@ -3,7 +3,7 @@ import Competitor from '../models/Competitor.js';
 import Post from '../models/Post.js';
 import BusinessProfile from '../models/BusinessProfile.js';
 import ContentGenerationJob from '../models/ContentGenerationJob.js';
-import { generateContentWithAI, generateContentIdeas, generateContentCalendar, isGeminiConfigured, isCloudflareConfigured, GeminiError, DEFAULT_GEMINI_TIMEOUT_MS } from '../services/aiService.js';
+import { generateContentWithAI, generateContentIdeas, generateContentCalendar, isOpenRouterConfigured, OpenRouterError, DEFAULT_OPENROUTER_TIMEOUT_MS, isCloudflareConfigured } from '../services/aiService.js';
 import { createNotification } from '../services/notificationService.js';
 import { checkLimit, incrementUsage } from '../middleware/subscriptionMiddleware.js';
 
@@ -27,15 +27,15 @@ export function extractContentSubject(request) {
   return cleaned.trim();
 }
 
-function validateGeminiResponse(parsed, topic) {
+function validateOpenRouterResponse(parsed, topic) {
   if (!parsed || typeof parsed !== 'object') {
-    throw new GeminiError('Gemini AI returned an invalid response structure.', 502, true);
+    throw new OpenRouterError('OpenRouter AI returned an invalid response structure.', 502, true);
   }
 
   const { variations, engagementScore } = parsed;
 
   if (!Array.isArray(variations) || variations.length === 0) {
-    throw new GeminiError('Gemini AI returned no content variations.', 502, true);
+    throw new OpenRouterError('OpenRouter AI returned no content variations.', 502, true);
   }
 
   const validVariations = [];
@@ -71,7 +71,7 @@ function validateGeminiResponse(parsed, topic) {
   }
 
   if (validVariations.length === 0) {
-    throw new GeminiError('Gemini AI returned no valid content variations after validation.', 502, true);
+    throw new OpenRouterError('OpenRouter AI returned no valid content variations after validation.', 502, true);
   }
 
   if (!engagementScore || typeof engagementScore !== 'object') {
@@ -226,7 +226,7 @@ async function runGeneration(job, { log } = {}) {
 
   const structuredLog = (stage, message, durationMs = null) => {
     const elapsed = Date.now() - startTime;
-    const entry = `[Gemini][${job.jobId}][${stage}] ${message} (+${elapsed}ms)`;
+    const entry = `[OpenRouter][${job.jobId}][${stage}] ${message} (+${elapsed}ms)`;
     console.log(entry);
     if (typeof log === 'function') {
       log(stage, message, durationMs);
@@ -237,21 +237,21 @@ async function runGeneration(job, { log } = {}) {
   try {
     structuredLog('START', 'Generation job started');
 
-    if (!isGeminiConfigured()) {
+    if (!isOpenRouterConfigured()) {
       const missing = [];
-      if (!process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY.trim().length === 0) missing.push('GEMINI_API_KEY');
-      structuredLog('ERROR', `Gemini API not configured. Missing env vars: ${missing.join(', ')}`);
-      throw new GeminiError('AI content generation is not configured. GEMINI_API_KEY is missing.', 401, false);
+      if (!process.env.OPENROUTER_API_KEY || process.env.OPENROUTER_API_KEY.trim().length === 0) missing.push('OPENROUTER_API_KEY');
+      structuredLog('ERROR', `OpenRouter API not configured. Missing env vars: ${missing.join(', ')}`);
+      throw new OpenRouterError('AI content generation is not configured. OPENROUTER_API_KEY is missing.', 401, false);
     }
 
     const { competitorInsights, businessProfile, contextDurationMs } = await loadUserContext(userId, structuredLog);
 
-    structuredLog('GEMINI_START', 'Sending request to Gemini API');
-    timing.geminiStartAt = new Date();
+    structuredLog('OPENROUTER_START', 'Sending request to OpenRouter API');
+    timing.openrouterStartAt = new Date();
 
     let aiResult;
     try {
-      const geminiPromise = generateContentWithAI({
+      const openrouterPromise = generateContentWithAI({
         topic,
         platform,
         tone: tone || 'Professional',
@@ -262,48 +262,48 @@ async function runGeneration(job, { log } = {}) {
         requestId,
       }, {
         requestId,
-        timeout: DEFAULT_GEMINI_TIMEOUT_MS,
+        timeout: DEFAULT_OPENROUTER_TIMEOUT_MS,
       });
 
       const timeoutPromise = new Promise((_, reject) =>
-        setTimeout(() => reject(new GeminiError('Gemini API request timed out.', 504, true)), DEFAULT_GEMINI_TIMEOUT_MS)
+        setTimeout(() => reject(new OpenRouterError('OpenRouter API request timed out.', 504, true)), DEFAULT_OPENROUTER_TIMEOUT_MS)
       );
 
-      aiResult = await Promise.race([geminiPromise, timeoutPromise]);
-      structuredLog('GEMINI_RESPONSE', 'Gemini API response received');
+      aiResult = await Promise.race([openrouterPromise, timeoutPromise]);
+      structuredLog('OPENROUTER_RESPONSE', 'OpenRouter API response received');
     } catch (err) {
-      timing.geminiEndAt = new Date();
-      timing.geminiDurationMs = Date.now() - timing.geminiStartAt;
+      timing.openrouterEndAt = new Date();
+      timing.openrouterDurationMs = Date.now() - timing.openrouterStartAt;
 
-      structuredLog('GEMINI_ERROR', `Gemini AI failed: ${err.message}`);
+      structuredLog('OPENROUTER_ERROR', `OpenRouter AI failed: ${err.message}`);
 
-      if (err instanceof GeminiError) {
+      if (err instanceof OpenRouterError) {
         throw err;
       }
-      throw new GeminiError(`Gemini AI request failed: ${err.message}`, 502, true);
+      throw new OpenRouterError(`OpenRouter AI request failed: ${err.message}`, 502, true);
     }
 
-    timing.geminiEndAt = new Date();
-    timing.geminiDurationMs = Date.now() - timing.geminiStartAt;
-    structuredLog('GEMINI_RESPONSE', `Gemini AI response processed (${timing.geminiDurationMs}ms)`);
+    timing.openrouterEndAt = new Date();
+    timing.openrouterDurationMs = Date.now() - timing.openrouterStartAt;
+    structuredLog('OPENROUTER_RESPONSE', `OpenRouter AI response processed (${timing.openrouterDurationMs}ms)`);
 
     if (!aiResult) {
-      const err = new GeminiError('Gemini AI returned no response content. Please try again.', 502, true);
-      structuredLog('GEMINI_ERROR', 'Gemini AI returned no response content');
+      const err = new OpenRouterError('OpenRouter AI returned no response content. Please try again.', 502, true);
+      structuredLog('OPENROUTER_ERROR', 'OpenRouter AI returned no response content');
       throw err;
     }
 
     let validatedResult;
     try {
-      validatedResult = validateGeminiResponse(aiResult, topic);
-      structuredLog('VALIDATION', 'Gemini AI response validated successfully');
+      validatedResult = validateOpenRouterResponse(aiResult, topic);
+      structuredLog('VALIDATION', 'OpenRouter AI response validated successfully');
     } catch (err) {
       structuredLog('VALIDATION_ERROR', `Response validation failed: ${err.message}`);
 
-      if (err instanceof GeminiError) {
+      if (err instanceof OpenRouterError) {
         throw err;
       }
-      throw new GeminiError('AI content generation returned invalid content.', 502, true);
+      throw new OpenRouterError('AI content generation returned invalid content.', 502, true);
     }
 
     const { variations, engagementScore } = validatedResult;
@@ -351,7 +351,7 @@ async function runGeneration(job, { log } = {}) {
       tone: tone || 'Professional',
       topic,
       timing,
-      generationSource: 'gemini',
+      generationSource: 'openrouter',
       success: true,
     };
   } catch (error) {
@@ -412,13 +412,13 @@ export const generateContent = async (req, res) => {
       throw err;
     }
 
-    if (!isGeminiConfigured()) {
+    if (!isOpenRouterConfigured()) {
       const missing = [];
-      if (!process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY.trim().length === 0) missing.push('GEMINI_API_KEY');
-      log('ERROR', `Gemini API not configured. Missing env vars: ${missing.join(', ')}`);
+      if (!process.env.OPENROUTER_API_KEY || process.env.OPENROUTER_API_KEY.trim().length === 0) missing.push('OPENROUTER_API_KEY');
+      log('ERROR', `OpenRouter API not configured. Missing env vars: ${missing.join(', ')}`);
       return res.status(503).json({
         success: false,
-        generationSource: 'gemini',
+        generationSource: 'openrouter',
         message: `AI content generation is not configured. Missing environment variables: ${missing.join(', ')}. Please set them in your Railway dashboard.`,
         missingEnv: missing,
       });
@@ -482,7 +482,7 @@ export const generateContent = async (req, res) => {
 
     res.status(500).json({
       success: false,
-      generationSource: 'gemini',
+      generationSource: 'openrouter',
       message: 'AI content generation failed. Please try again.',
     });
   }

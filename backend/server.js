@@ -156,9 +156,9 @@ app.get('/', (req, res) => {
     message: 'GrowVix API is running',
     status: 'Active',
     providers: {
-      gemini: {
-        configured: Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim().length > 0),
-        model: process.env.GEMINI_MODEL || 'gemini-1.5-flash',
+      openrouter: {
+        configured: Boolean(process.env.OPENROUTER_API_KEY && process.env.OPENROUTER_API_KEY.trim().length > 0),
+        model: process.env.OPENROUTER_MODEL || 'openrouter/auto',
         usedFor: ['content_generation'],
       },
       cloudflare: {
@@ -253,14 +253,14 @@ const startServer = async () => {
     // Seed subscription plans (server-side source of truth)
     await seedSubscriptionPlans();
 
-    // Check Gemini AI configuration (required for content generation)
-    const geminiConfigured = process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim().length > 0;
-    if (geminiConfigured) {
-      console.log('✅ Gemini AI is configured');
-      console.log(`   Model: ${process.env.GEMINI_MODEL || 'gemini-1.5-flash'}`);
+    // Check OpenRouter AI configuration (required for content generation)
+    const openrouterConfigured = process.env.OPENROUTER_API_KEY && process.env.OPENROUTER_API_KEY.trim().length > 0;
+    if (openrouterConfigured) {
+      console.log('✅ OpenRouter AI is configured');
+      console.log(`   Model: ${process.env.OPENROUTER_MODEL || 'openrouter/auto'}`);
     } else {
-      console.warn('⚠️  Gemini AI is NOT configured. Content generation will return 503.');
-      console.warn('   Set GEMINI_API_KEY and GEMINI_MODEL in your Railway dashboard.');
+      console.warn('⚠️  OpenRouter AI is NOT configured. Content generation will return 503.');
+      console.warn('   Set OPENROUTER_API_KEY and OPENROUTER_MODEL in your Railway dashboard.');
     }
 
     // Check Cloudflare AI configuration (required for ideas, calendar, recommendations, images)

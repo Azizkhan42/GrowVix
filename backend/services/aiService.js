@@ -1,11 +1,11 @@
 export {
-  isGeminiConfigured,
-  getConfiguredGeminiModel,
-  callGeminiTextAI,
-  GeminiError,
-  isPermanentGeminiError,
-  isRetryableGeminiError,
-} from './ai/geminiAI.js';
+  isOpenRouterConfigured,
+  getConfiguredOpenRouterModel,
+  callOpenRouterTextAI,
+  OpenRouterError,
+  isPermanentOpenRouterError,
+  isRetryableOpenRouterError,
+} from './ai/openrouterAI.js';
 
 export {
   callCloudflareTextAI,
@@ -32,7 +32,7 @@ export {
   generateGapAnalysis,
   analyzeCompetitorContent,
   generateVisualPrompt,
-  validateGeminiResponse,
+  validateOpenRouterResponse,
 } from './ai/index.js';
 
 export {
@@ -52,5 +52,10 @@ export {
   buildVisualPrompt,
 } from './ai/index.js';
 
-export const DEFAULT_GEMINI_MODEL = 'gemini-1.5-flash';
-export const DEFAULT_GEMINI_TIMEOUT_MS = 60000;
+export {
+  OpenRouterError as GeminiError,
+  isPermanentOpenRouterError as isPermanentGeminiError,
+} from './ai/index.js';
+
+export const DEFAULT_OPENROUTER_MODEL = 'openrouter/auto';
+export const DEFAULT_OPENROUTER_TIMEOUT_MS = 60000;

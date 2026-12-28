@@ -250,12 +250,12 @@ async function processGenerationJobs() {
       try {
         IN_FLIGHT_JOBS.set(inFlightKey, job);
 
-        console.log(`[Gemini] Job claimed: ${job.jobId}`);
-        console.log(`[Gemini] Processing started for job ${job.jobId}`);
+        console.log(`[OpenRouter] Job claimed: ${job.jobId}`);
+        console.log(`[OpenRouter] Processing started for job ${job.jobId}`);
 
         const result = await runGeneration(job, {
           log: (stage, message, durationMs) => {
-            console.log(`[Gemini][${job.jobId}][${stage}] ${message}${durationMs !== undefined ? ` (${durationMs}ms)` : ''}`);
+            console.log(`[OpenRouter][${job.jobId}][${stage}] ${message}${durationMs !== undefined ? ` (${durationMs}ms)` : ''}`);
           },
         });
 
@@ -263,13 +263,13 @@ async function processGenerationJobs() {
         job.result = result;
         job.timing.completedAt = new Date();
         if (job.timing && result.timing) {
-          job.timing.geminiDurationMs = result.timing.geminiDurationMs;
+          job.timing.openrouterDurationMs = result.timing.openrouterDurationMs;
           job.timing.dbDurationMs = result.timing.dbDurationMs;
           job.timing.totalDurationMs = result.timing.totalDurationMs;
         }
         await job.save();
 
-        console.log(`[Gemini] Job completed: ${job.jobId}`);
+        console.log(`[OpenRouter] Job completed: ${job.jobId}`);
       } catch (error) {
         console.error(`[Worker] Generation job ${job.jobId} failed:`, error.message);
 
@@ -277,7 +277,7 @@ async function processGenerationJobs() {
         job.error = {
           message: error.message,
           statusCode: error.statusCode || 500,
-          generationSource: 'gemini',
+          generationSource: 'openrouter',
           retryable: error.retryable !== false,
         };
         job.timing.completedAt = new Date();
