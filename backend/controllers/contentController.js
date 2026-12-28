@@ -249,12 +249,9 @@ async function runGeneration(job, { log } = {}) {
     structuredLog('GEMINI_START', 'Sending request to Gemini API');
     timing.geminiStartAt = new Date();
 
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), DEFAULT_GEMINI_TIMEOUT_MS);
-
     let aiResult;
     try {
-      aiResult = await generateContentWithAI({
+      const geminiPromise = generateContentWithAI({
         topic,
         platform,
         tone: tone || 'Professional',
@@ -264,13 +261,17 @@ async function runGeneration(job, { log } = {}) {
         businessProfile,
         requestId,
       }, {
-        signal: controller.signal,
         requestId,
         timeout: DEFAULT_GEMINI_TIMEOUT_MS,
       });
+
+      const timeoutPromise = new Promise((_, reject) =>
+        setTimeout(() => reject(new GeminiError('Gemini API request timed out.', 504, true)), DEFAULT_GEMINI_TIMEOUT_MS)
+      );
+
+      aiResult = await Promise.race([geminiPromise, timeoutPromise]);
       structuredLog('GEMINI_RESPONSE', 'Gemini API response received');
     } catch (err) {
-      clearTimeout(timeoutId);
       timing.geminiEndAt = new Date();
       timing.geminiDurationMs = Date.now() - timing.geminiStartAt;
 
@@ -282,7 +283,6 @@ async function runGeneration(job, { log } = {}) {
       throw new GeminiError(`Gemini AI request failed: ${err.message}`, 502, true);
     }
 
-    clearTimeout(timeoutId);
     timing.geminiEndAt = new Date();
     timing.geminiDurationMs = Date.now() - timing.geminiStartAt;
     structuredLog('GEMINI_RESPONSE', `Gemini AI response processed (${timing.geminiDurationMs}ms)`);

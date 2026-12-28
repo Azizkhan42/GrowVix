@@ -223,10 +223,10 @@ async function processGenerationJobs() {
     // Atomically claim pending jobs using findOneAndUpdate to prevent duplicate processing
     const claimedJobs = [];
     for (let i = 0; i < 5; i++) {
-      const claimed = await ContentGenerationJob.findOneAndUpdate(
+    const claimed = await ContentGenerationJob.findOneAndUpdate(
         { status: 'pending' },
         { $set: { status: 'processing' }, $inc: { retryCount: 1 } },
-        { sort: { createdAt: 1 }, new: true }
+        { sort: { createdAt: 1 }, returnDocument: 'after' }
       );
       if (!claimed) break;
       claimedJobs.push(claimed);
