@@ -40,9 +40,9 @@ const contentGenerationJobSchema = new mongoose.Schema({
   timing: {
     startedAt: { type: Date },
     completedAt: { type: Date },
-    cloudflareStartAt: { type: Date },
-    cloudflareEndAt: { type: Date },
-    cloudflareDurationMs: { type: Number },
+    geminiStartAt: { type: Date },
+    geminiEndAt: { type: Date },
+    geminiDurationMs: { type: Number },
     dbStartAt: { type: Date },
     dbEndAt: { type: Date },
     dbDurationMs: { type: Number },

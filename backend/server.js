@@ -154,7 +154,25 @@ app.get('/', (req, res) => {
   res.status(200).json({
     success: true,
     message: 'GrowVix API is running',
-    status: 'Active'
+    status: 'Active',
+    providers: {
+      gemini: {
+        configured: Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim().length > 0),
+        model: process.env.GEMINI_MODEL || 'gemini-1.5-flash',
+        usedFor: ['content_generation'],
+      },
+      cloudflare: {
+        configured: Boolean(
+          process.env.CLOUDFLARE_ACCOUNT_ID &&
+            process.env.CLOUDFLARE_API_TOKEN &&
+            process.env.CLOUDFLARE_ACCOUNT_ID !== 'your_cloudflare_account_id' &&
+            process.env.CLOUDFLARE_API_TOKEN !== 'your_cloudflare_api_token'
+        ),
+        textModel: process.env.CLOUDFLARE_TEXT_MODEL || '@cf/zai-org/glm-4.7-flash',
+        imageModel: process.env.CLOUDFLARE_IMAGE_MODEL || '@cf/black-forest-labs/flux-2-klein-4b',
+        usedFor: ['content_ideas', 'content_calendar', 'recommendations', 'post_analysis', 'competitor_analysis', 'image_generation'],
+      },
+    },
   });
 });
 
@@ -235,7 +253,17 @@ const startServer = async () => {
     // Seed subscription plans (server-side source of truth)
     await seedSubscriptionPlans();
 
-    // Check Cloudflare AI configuration
+    // Check Gemini AI configuration (required for content generation)
+    const geminiConfigured = process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim().length > 0;
+    if (geminiConfigured) {
+      console.log('✅ Gemini AI is configured');
+      console.log(`   Model: ${process.env.GEMINI_MODEL || 'gemini-1.5-flash'}`);
+    } else {
+      console.warn('⚠️  Gemini AI is NOT configured. Content generation will return 503.');
+      console.warn('   Set GEMINI_API_KEY and GEMINI_MODEL in your Railway dashboard.');
+    }
+
+    // Check Cloudflare AI configuration (required for ideas, calendar, recommendations, images)
     const cfConfigured = process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN &&
       process.env.CLOUDFLARE_ACCOUNT_ID !== 'your_cloudflare_account_id' &&
       process.env.CLOUDFLARE_API_TOKEN !== 'your_cloudflare_api_token';
@@ -244,7 +272,7 @@ const startServer = async () => {
       console.log(`   Text model: ${process.env.CLOUDFLARE_TEXT_MODEL || '@cf/zai-org/glm-4.7-flash'}`);
       console.log(`   Image model: ${process.env.CLOUDFLARE_IMAGE_MODEL || '@cf/black-forest-labs/flux-2-klein-4b'}`);
     } else {
-      console.warn('⚠️  Cloudflare Workers AI is NOT configured. Content generation will return 503.');
+      console.warn('⚠️  Cloudflare Workers AI is NOT configured. Image and analysis features will return 503.');
       console.warn('   Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN in your Railway dashboard.');
     }
 
