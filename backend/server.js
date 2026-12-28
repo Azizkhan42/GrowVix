@@ -69,7 +69,8 @@ const corsOptions = {
 
   allowedHeaders: [
     'Content-Type',
-    'Authorization'
+    'Authorization',
+    'x-request-id'
   ],
 
   optionsSuccessStatus: 204
